@@ -60,6 +60,24 @@ async function handleMessage(
         return { success: true };
       }
 
+      case 'preview:script': {
+        const { parseMetadataDetailed } = await import('../runtime/metadata');
+        const result = parseMetadataDetailed(message.code);
+        const scripts = await loadAllScripts();
+        const existing = scripts.find(
+          (s) => s.name === result.meta.name && s.meta.namespace === result.meta.namespace
+        );
+        return {
+          success: true,
+          data: {
+            meta: result.meta,
+            warnings: result.warnings,
+            hasBlock: result.hasBlock,
+            existingScript: existing ? { id: existing.id, name: existing.name, version: existing.version } : null,
+          },
+        };
+      }
+
       case 'delete:script': {
         await unregisterScript(message.scriptId);
         return { success: true };

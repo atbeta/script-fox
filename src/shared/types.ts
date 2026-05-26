@@ -97,6 +97,7 @@ export type BackgroundMessage =
   | { type: 'get:tab-scripts'; tabId: number; url: string }
   | { type: 'toggle:script'; scriptId: string; enabled: boolean }
   | { type: 'install:script'; code: string }
+  | { type: 'preview:script'; code: string }
   | { type: 'delete:script'; scriptId: string }
   | { type: 'update:script'; scriptId: string; code: string }
   | GMValueRequest
