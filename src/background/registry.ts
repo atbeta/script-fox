@@ -1,0 +1,272 @@
+import type { ScriptMeta, StoredScript } from '../shared/types';
+import {
+  loadAllScripts,
+  saveScript,
+  deleteScriptFromStorage,
+  getGMValues,
+  setGMValue,
+  deleteGMValue,
+  listGMKeys,
+} from '../shared/storage';
+import { parseMetadata } from '../runtime/metadata';
+import { generateId } from '../shared/id';
+
+export async function registerScript(code: string): Promise<StoredScript> {
+  const meta = parseMetadata(code);
+  const id = generateId();
+
+  const script: StoredScript = {
+    id,
+    name: meta.name || 'Untitled Script',
+    namespace: meta.namespace,
+    version: meta.version,
+    description: meta.description,
+    code,
+    meta,
+    enabled: true,
+    installedAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+
+  await saveScript(script);
+  await registerUserScript(script);
+  return script;
+}
+
+export async function unregisterScript(scriptId: string): Promise<void> {
+  await deleteScriptFromStorage(scriptId);
+  await unregisterUserScript(scriptId);
+}
+
+export async function toggleScript(scriptId: string, enabled: boolean): Promise<void> {
+  const scripts = await loadAllScripts();
+  const script = scripts.find((s) => s.id === scriptId);
+  if (!script) return;
+
+  script.enabled = enabled;
+  script.updatedAt = Date.now();
+  await saveScript(script);
+
+  if (enabled) {
+    await registerUserScript(script);
+  } else {
+    await unregisterUserScript(scriptId);
+  }
+}
+
+export async function restoreAllScripts(): Promise<void> {
+  const scripts = await loadAllScripts();
+  for (const script of scripts) {
+    if (script.enabled) {
+      try {
+        await registerUserScript(script);
+      } catch (e) {
+        console.error(`[ScriptFox] Failed to register script "${script.name}":`, e);
+      }
+    }
+  }
+}
+
+async function registerUserScript(script: StoredScript): Promise<void> {
+  if (!('userScripts' in chrome)) {
+    console.error('[ScriptFox] chrome.userScripts API not available. MV3 userScripts is required.');
+    return;
+  }
+
+  const matches = buildMatchPatterns(script.meta);
+  if (matches.length === 0) {
+    console.warn(`[ScriptFox] No match patterns for "${script.name}"`);
+    return;
+  }
+
+  try {
+    const existing = await chrome.userScripts.getScripts({
+      ids: [script.id],
+    });
+
+    if (existing.length > 0) {
+      await chrome.userScripts.unregister({ ids: [script.id] });
+    }
+
+    const world = determineWorld(script.meta.grant);
+
+    await chrome.userScripts.register([
+      {
+        id: script.id,
+        matches,
+        runAt: convertRunAt(script.meta.runAt),
+        world,
+        js: [
+          {
+            code: wrapScriptCode(script),
+          },
+        ],
+      },
+    ]);
+    console.log(`[ScriptFox] Registered: ${script.name} (${matches.length} patterns, ${world})`);
+  } catch (e) {
+    console.error(`[ScriptFox] Failed to register "${script.name}":`, e);
+    throw e;
+  }
+}
+
+async function unregisterUserScript(scriptId: string): Promise<void> {
+  if (!('userScripts' in chrome)) return;
+
+  try {
+    await chrome.userScripts.unregister({ ids: [scriptId] });
+    console.log(`[ScriptFox] Unregistered: ${scriptId}`);
+  } catch (e) {
+    console.error(`[ScriptFox] Failed to unregister ${scriptId}:`, e);
+  }
+}
+
+function determineWorld(grants: string[]): 'MAIN' | 'USER_SCRIPT' {
+  if (grants.length === 0) return 'MAIN';
+
+  const isNone = grants.every(
+    (g) => g.toLowerCase() === 'none'
+  );
+  if (isNone) return 'MAIN';
+
+  return 'USER_SCRIPT';
+}
+
+function buildMatchPatterns(meta: StoredScript['meta']): string[] {
+  const patterns: string[] = [];
+
+  for (const m of meta.match) {
+    if (m === '<all_urls>' || m === '*://*/*' || m === 'http*://*/*') {
+      patterns.push('*://*/*');
+    } else if (m.includes('*')) {
+      patterns.push(m);
+    } else if (m.startsWith('/') && m.endsWith('/')) {
+      patterns.push(m);
+    } else {
+      patterns.push(m);
+    }
+  }
+
+  if (patterns.length === 0 && meta.include.length > 0) {
+    for (const inc of meta.include) {
+      if (inc.startsWith('http') || inc.startsWith('*')) {
+        patterns.push(inc);
+      }
+    }
+  }
+
+  return [...new Set(patterns)];
+}
+
+function convertRunAt(runAt: ScriptMeta['runAt']): chrome.userScripts.RunAt {
+  switch (runAt) {
+    case 'document-start': return 'document_start';
+    case 'document-end': return 'document_end';
+    case 'document-idle': return 'document_idle';
+  }
+}
+
+function wrapScriptCode(script: StoredScript): string {
+  return `
+(function() {
+  var SCRIPT_ID = ${JSON.stringify(script.id)};
+  var SCRIPT_NAME = ${JSON.stringify(script.name)};
+
+  ${generateGMApiShim(script.id)}
+
+  try {
+    ${script.code}
+  } catch (e) {
+    console.error('[ScriptFox] Script error in "' + SCRIPT_NAME + '":', e);
+  }
+})();
+`;
+}
+
+function generateGMApiShim(scriptId: string): string {
+  const id = JSON.stringify(scriptId);
+
+  return `
+var _gmStore = {};
+
+function _gmMsg(type, payload) {
+  return new Promise(function(resolve) {
+    chrome.runtime.sendMessage(
+      { type: type, scriptId: ${id}, key: payload.key, value: payload.value },
+      function(resp) {
+        if (resp && resp.success) {
+          resolve(resp);
+        } else {
+          resolve({ success: false, error: resp && resp.error });
+        }
+      }
+    );
+  });
+}
+
+var GM_getValue = function(key, defaultValue) {
+  return new Promise(function(resolve) {
+    _gmMsg('gm:get', { key: key }).then(function(resp) {
+      resolve(resp && resp.value !== undefined ? resp.value : defaultValue);
+    });
+  });
+};
+
+var GM_setValue = function(key, value) {
+  return _gmMsg('gm:set', { key: key, value: value });
+};
+
+var GM_deleteValue = function(key) {
+  return _gmMsg('gm:delete', { key: key });
+};
+
+var GM_listValues = function() {
+  return _gmMsg('gm:list', {}).then(function(resp) {
+    return resp.keys || [];
+  });
+};
+
+var GM_addStyle = function(css) {
+  var style = document.createElement('style');
+  style.setAttribute('data-scriptfox', ${id});
+  style.textContent = css;
+  (document.head || document.documentElement).appendChild(style);
+  return style;
+};
+
+var GM_xmlhttpRequest = function(details) {
+  return new Promise(function(resolve, reject) {
+    _gmMsg('gm:xhr', {
+      method: details.method || 'GET',
+      url: details.url,
+      headers: details.headers,
+      data: details.data,
+      timeout: details.timeout,
+      responseType: details.responseType
+    }).then(function(resp) {
+      if (!resp || !resp.success) {
+        if (details.onerror) details.onerror(resp && resp.error);
+        reject(new Error(resp && resp.error));
+        return;
+      }
+      var xhr = {
+        status: resp.status,
+        statusText: resp.statusText,
+        responseText: resp.responseText,
+        responseHeaders: resp.responseHeaders,
+        readyState: 4,
+        response: resp.responseText
+      };
+      if (details.onload) details.onload(xhr);
+      resolve(xhr);
+    });
+  });
+};
+
+var GM_registerMenuCommand = function(name, callback) {
+  _gmMsg('gm:register-menu', { key: name, value: name }).then(function() {
+    console.log('[ScriptFox] Menu command registered: ' + name);
+  });
+};
+`;
+}

@@ -1,0 +1,143 @@
+import { registerScript, unregisterScript, toggleScript, restoreAllScripts } from './registry';
+import { loadAllScripts, getGMValues, setGMValue, deleteGMValue, listGMKeys } from '../shared/storage';
+import { matchScripts } from '../runtime/matcher';
+import type { BackgroundMessage, BackgroundResponse, RuntimeScript } from '../shared/types';
+
+chrome.runtime.onInstalled.addListener(() => {
+  console.log('[ScriptFox] Extension installed/updated');
+  restoreAllScripts();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  console.log('[ScriptFox] Browser startup - restoring scripts');
+  restoreAllScripts();
+});
+
+restoreAllScripts();
+
+chrome.runtime.onMessage.addListener(
+  (
+    message: BackgroundMessage,
+    _sender: chrome.runtime.MessageSender,
+    sendResponse: (response: BackgroundResponse) => void
+  ): boolean => {
+    handleMessage(message).then(sendResponse);
+    return true;
+  }
+);
+
+async function handleMessage(
+  message: BackgroundMessage
+): Promise<BackgroundResponse> {
+  try {
+    switch (message.type) {
+      case 'get:scripts': {
+        const scripts = await loadAllScripts();
+        return { success: true, data: scripts };
+      }
+
+      case 'get:tab-scripts': {
+        const allScripts = await loadAllScripts();
+        const matched = matchScripts(message.url, allScripts);
+        const result: RuntimeScript[] = matched
+          .filter((s) => s.enabled)
+          .map((s) => ({
+            id: s.id,
+            name: s.name,
+            meta: s.meta,
+            enabled: s.enabled,
+          }));
+        return { success: true, data: result };
+      }
+
+      case 'toggle:script': {
+        await toggleScript(message.scriptId, message.enabled);
+        return { success: true };
+      }
+
+      case 'install:script': {
+        await registerScript(message.code);
+        return { success: true };
+      }
+
+      case 'delete:script': {
+        await unregisterScript(message.scriptId);
+        return { success: true };
+      }
+
+      case 'update:script': {
+        const scripts = await loadAllScripts();
+        const script = scripts.find((s) => s.id === message.scriptId);
+        if (!script) {
+          return { success: false, error: 'Script not found' };
+        }
+        await unregisterScript(script.id);
+        await registerScript(message.code);
+        return { success: true };
+      }
+
+      case 'gm:get': {
+        if (!message.key) return { success: false, error: 'Missing key' };
+        const vals = await getGMValues(message.scriptId);
+        const val = vals[message.key];
+        return { success: true, key: message.key, value: val };
+      }
+
+      case 'gm:set': {
+        if (!message.key) return { success: false, error: 'Missing key' };
+        await setGMValue(message.scriptId, message.key, message.value);
+        return { success: true };
+      }
+
+      case 'gm:delete': {
+        if (!message.key) return { success: false, error: 'Missing key' };
+        await deleteGMValue(message.scriptId, message.key);
+        return { success: true };
+      }
+
+      case 'gm:list': {
+        const keys = await listGMKeys(message.scriptId);
+        return { success: true, keys };
+      }
+
+      case 'gm:xhr': {
+        return handleGMXhr(message);
+      }
+
+      case 'gm:register-menu': {
+        console.log(`[ScriptFox] Menu command registered: ${message.key} (script: ${message.scriptId})`);
+        return { success: true };
+      }
+
+      default:
+        return { success: false, error: `Unknown message type: ${(message as any).type}` };
+    }
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+async function handleGMXhr(message: BackgroundMessage & { url: string; method?: string; headers?: Record<string,string>; data?: string }): Promise<BackgroundResponse> {
+  if (!message.url) {
+    return { success: false, error: 'Missing URL for GM_xmlhttpRequest' };
+  }
+
+  try {
+    const resp = await fetch(message.url, {
+      method: message.method || 'GET',
+      headers: message.headers || {},
+      body: message.method === 'POST' ? message.data : undefined,
+    });
+
+    const responseText = await resp.text();
+
+    return {
+      success: true,
+      status: resp.status,
+      statusText: resp.statusText,
+      responseText,
+    };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}

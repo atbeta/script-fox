@@ -1,0 +1,117 @@
+export interface ScriptMeta {
+  name: string;
+  namespace?: string;
+  version?: string;
+  description?: string;
+  match: string[];
+  include: string[];
+  exclude: string[];
+  grant: string[];
+  connect: string[];
+  runAt: 'document-start' | 'document-end' | 'document-idle';
+  require: string[];
+  resource: Record<string, string>;
+  updateURL?: string;
+  downloadURL?: string;
+  homepageURL?: string;
+  icon?: string;
+  noframes?: boolean;
+  raw: Record<string, string | string[]>;
+}
+
+export interface StoredScript {
+  id: string;
+  name: string;
+  namespace?: string;
+  version?: string;
+  description?: string;
+  code: string;
+  meta: ScriptMeta;
+  enabled: boolean;
+  installedAt: number;
+  updatedAt: number;
+  updateUrl?: string;
+  source?: string;
+}
+
+export interface RuntimeScript {
+  id: string;
+  name: string;
+  meta: ScriptMeta;
+  enabled: boolean;
+}
+
+export type GMApiName =
+  | 'GM_getValue'
+  | 'GM_setValue'
+  | 'GM_deleteValue'
+  | 'GM_listValues'
+  | 'GM_addStyle'
+  | 'GM_xmlhttpRequest'
+  | 'GM_registerMenuCommand';
+
+export interface GMValueRequest {
+  type: 'gm:get' | 'gm:set' | 'gm:delete' | 'gm:list';
+  scriptId: string;
+  key?: string;
+  value?: unknown;
+}
+
+export interface GMValueResponse {
+  success: boolean;
+  key?: string;
+  value?: unknown;
+  keys?: string[];
+  error?: string;
+}
+
+export interface GMXhrRequest {
+  type: 'gm:xhr';
+  scriptId: string;
+  method: string;
+  url: string;
+  headers?: Record<string, string>;
+  data?: string;
+  timeout?: number;
+  responseType?: string;
+}
+
+export interface GMXhrResponse {
+  success: boolean;
+  status?: number;
+  statusText?: string;
+  responseText?: string;
+  responseHeaders?: string;
+  error?: string;
+}
+
+export interface GMMenuRequest {
+  type: 'gm:register-menu';
+  scriptId: string;
+  key?: string;
+  value?: unknown;
+}
+
+export type BackgroundMessage =
+  | { type: 'get:scripts' }
+  | { type: 'get:tab-scripts'; tabId: number; url: string }
+  | { type: 'toggle:script'; scriptId: string; enabled: boolean }
+  | { type: 'install:script'; code: string }
+  | { type: 'delete:script'; scriptId: string }
+  | { type: 'update:script'; scriptId: string; code: string }
+  | GMValueRequest
+  | GMXhrRequest
+  | GMMenuRequest;
+
+export type BackgroundResponse<T = unknown> = {
+  success: boolean;
+  data?: T;
+  error?: string;
+  key?: string;
+  value?: unknown;
+  keys?: string[];
+  status?: number;
+  statusText?: string;
+  responseText?: string;
+  responseHeaders?: string;
+};

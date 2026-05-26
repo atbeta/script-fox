@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-*/
+.output/
+*.local
+.DS_Store
+.vscode/
+.idea/
+*.log
+*.tsbuildinfo
+.ai/
