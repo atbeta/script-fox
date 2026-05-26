@@ -1,5 +1,16 @@
 import type { ScriptMeta } from '../shared/types';
 
+export interface ParseWarning {
+  line: number;
+  message: string;
+}
+
+export interface ParseResult {
+  meta: ScriptMeta;
+  warnings: ParseWarning[];
+  hasBlock: boolean;
+}
+
 const META_KEY_MAP: Record<string, keyof ScriptMeta | null> = {
   name: 'name',
   namespace: 'namespace',
@@ -18,10 +29,12 @@ const META_KEY_MAP: Record<string, keyof ScriptMeta | null> = {
   downloadURL: 'downloadURL',
   homepageURL: 'homepageURL',
   noframes: 'noframes',
+  antifeature: null,
   license: null,
   supportURL: null,
   contributor: null,
   copyright: null,
+  'inject-into': null,
 };
 
 const MULTI_VALUE_KEYS = new Set<string>([
@@ -32,12 +45,13 @@ const MULTI_VALUE_KEYS = new Set<string>([
   'connect',
   'require',
   'resource',
+  'antifeature',
 ]);
 
-export function parseMetadata(code: string): ScriptMeta {
-  const block = extractMetadataBlock(code);
+const VALID_RUN_AT = new Set(['document-start', 'document-end', 'document-idle', 'document-body']);
 
-  const meta: ScriptMeta = {
+function createEmptyMeta(): ScriptMeta {
+  return {
     name: '',
     match: [],
     include: [],
@@ -49,50 +63,101 @@ export function parseMetadata(code: string): ScriptMeta {
     resource: {},
     raw: {},
   };
+}
 
-  if (!block) return meta;
+export function parseMetadata(code: string): ScriptMeta {
+  return parseMetadataDetailed(code).meta;
+}
+
+export function parseMetadataDetailed(code: string): ParseResult {
+  const warnings: ParseWarning[] = [];
+  const meta: ScriptMeta = createEmptyMeta();
+
+  const block = extractMetadataBlock(code);
+  if (block === null) {
+    warnings.push({ line: 0, message: 'No metadata block found. Script may lack // ==UserScript== header.' });
+    validateFinal(meta, warnings);
+    return { meta, warnings, hasBlock: false };
+  }
+
+  if (block.trim() === '') {
+    warnings.push({ line: 0, message: 'Empty metadata block found.' });
+    validateFinal(meta, warnings);
+    return { meta, warnings, hasBlock: true };
+  }
 
   const lines = block.split('\n');
-  for (const line of lines) {
-    const parsed = parseLine(line);
+
+  for (let i = 0; i < lines.length; i++) {
+    const parsed = parseLine(lines[i]);
     if (!parsed) continue;
 
     const mappedKey = META_KEY_MAP[parsed.key];
     const value = parsed.value;
 
-    if (mappedKey === null) {
-      if (block.includes(parsed.key)) {
-        if (MULTI_VALUE_KEYS.has(parsed.key)) {
-          meta.raw[parsed.key] = meta.raw[parsed.key]
-            ? [...(meta.raw[parsed.key] as string[]), value]
-            : [value];
-        } else {
-          meta.raw[parsed.key] = value;
-        }
-      }
+    if (mappedKey === undefined) {
+      meta.raw[parsed.key] = isMultiValue(parsed.key)
+        ? [...(meta.raw[parsed.key] as string[] || []), value]
+        : value;
       continue;
     }
 
-    if (!mappedKey) continue;
+    if (mappedKey === null) {
+      meta.raw[parsed.key] = isMultiValue(parsed.key)
+        ? [...(meta.raw[parsed.key] as string[] || []), value]
+        : value;
+      continue;
+    }
+
+    if (mappedKey === 'runAt') {
+      const normalized = value.toLowerCase().replace(/_/g, '-');
+      if (VALID_RUN_AT.has(normalized)) {
+        meta.runAt = normalized as ScriptMeta['runAt'];
+      } else {
+        warnings.push({ line: i + 1, message: `Unknown run-at value: "${value}". Using default "document-idle".` });
+      }
+      continue;
+    }
 
     if (mappedKey === 'resource') {
       const m = value.match(/^(\S+)\s+(.+)/);
       if (m) {
         meta.resource[m[1]] = m[2];
+      } else {
+        warnings.push({ line: i + 1, message: `Invalid @resource format: "${value}". Expected "name URL".` });
       }
-    } else if (mappedKey === 'noframes') {
+      continue;
+    }
+
+    if (mappedKey === 'noframes') {
       meta.noframes = true;
-    } else if (MULTI_VALUE_KEYS.has(parsed.key)) {
+      continue;
+    }
+
+    if (isMultiValue(parsed.key)) {
       const arr = meta[mappedKey] as string[];
-      if (arr) {
-        arr.push(value);
-      }
+      if (arr) arr.push(value);
     } else {
       (meta as any)[mappedKey] = value;
     }
   }
 
-  return meta;
+  validateFinal(meta, warnings);
+
+  return { meta, warnings, hasBlock: true };
+}
+
+function validateFinal(meta: ScriptMeta, warnings: ParseWarning[]): void {
+  if (!meta.name) {
+    warnings.push({ line: 0, message: 'Missing @name in metadata. Script will be named "Untitled Script".' });
+  }
+  if (meta.match.length === 0 && meta.include.length === 0) {
+    warnings.push({ line: 0, message: 'No @match or @include rules. Script will not run on any page.' });
+  }
+}
+
+function isMultiValue(key: string): boolean {
+  return MULTI_VALUE_KEYS.has(key);
 }
 
 function extractMetadataBlock(code: string): string | null {
