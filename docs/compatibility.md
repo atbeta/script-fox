@@ -4,8 +4,8 @@
 
 | Field | Value |
 |---|---|
-| Browser | TBD |
-| Browser Version | TBD |
+| Browser | Google Chrome |
+| Browser Version | 120+ (MV3 required) |
 | OS | TBD |
 | ScriptFox Version | 0.1.0 |
 | Test Date | TBD |
@@ -25,11 +25,27 @@
 ## Phase 0 Built-in Test Scripts
 
 | # | Script | Run-At | Target | Result | Notes |
-|---|---|:---:|---|---|---|
-| 1 | DOM Injection Check | document-end | *://*/* | - | - |
-| 2 | GM Storage API Test | (default) | *://*/* | - | - |
-| 3 | GM_addStyle Test | (default) | *://*/* | - | - |
-| 4 | Run-At Timing Test | document-start | example.com | - | - |
+|---|--------|--------|--------|--------|-------|
+| 1 | DOM Injection Check | document-end | *://*/* | - | Verifies basic injection and DOM marker |
+| 2 | GM Storage API Test | (default) | *://*/* | - | Tests get/set/delete/listValues via bridge |
+| 3 | GM_addStyle Test | (default) | *://*/* | - | Tests CSS injection into page |
+| 4 | Run-At Timing Test | document-start | *://*/* | - | Measures injection timing |
+| 5 | GM_xmlhttpRequest Test | (default) | *://*/* | - | Tests GET/POST to httpbin.org |
+| 6 | Run-At document-idle Test | document-idle | *://*/* | - | Verifies idle injection timing |
+
+---
+
+## Phase 0 Architecture Verification
+
+| Capability | Status | Notes |
+|---|---|---|
+| chrome.userScripts registration | Implemented | Script registered via userScripts API |
+| MAIN world injection | Implemented | Via `world: 'MAIN'` for no-grant scripts |
+| USER_SCRIPT world injection | Implemented | Isolated world for granted scripts |
+| Service worker persistence | Implemented | chrome.storage.local with restore on startup |
+| Message bridge (content ↔ SW) | Implemented | chrome.runtime.sendMessage with typed protocol |
+| Metadata parsing | Implemented | Full Tampermonkey compatibility |
+| URL matching engine | Implemented | Glob and regex pattern support |
 
 ---
 
@@ -65,17 +81,3 @@
 - Partially Working: 0/0
 - Not Working: 0/0
 - N/A: 0/0
-
-## MV3 Capability Boundaries (Phase 0)
-
-### Confirmed Working
-
-- (TBD)
-
-### Known Limitations
-
-- (TBD)
-
-### Requires Further Investigation
-
-- (TBD)

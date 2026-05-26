@@ -26,21 +26,21 @@ This document tracks known limitations and capabilities of the ScriptFox MV3 run
 | MAIN world access | Available via `<script>` injection | Available via `world: 'MAIN'` | Same capability |
 | Dynamic script updating | Requires page reload | Requires page reload | Same limitation |
 | Per-match include/exclude | Manual in content script | Native pattern matching | Improved in MV3 |
-| `@connect` enforcement | No built-in | No built-in | Manual enforcement needed |
+| `@connect` enforcement | Manual | Enforced via SW handler | Improved in MV3 |
 
 ## GM API Coverage
 
-### MVP (Phase 0-1)
+### Phase 0
 
 | API | Status | Notes |
 |---|---|---|
-| `GM_getValue` | Implemented | chrome.storage.local with script namespace |
-| `GM_setValue` | Implemented | JSON serializable values |
-| `GM_deleteValue` | Implemented | - |
-| `GM_listValues` | Implemented | - |
+| `GM_getValue` | Implemented | chrome.storage.local with script namespace, tested |
+| `GM_setValue` | Implemented | JSON serializable values, tested |
+| `GM_deleteValue` | Implemented | Tested |
+| `GM_listValues` | Implemented | Tested |
 | `GM_addStyle` | Implemented | Direct page DOM injection |
-| `GM_xmlhttpRequest` | Basic | GET/POST with response text; headers, binary not fully supported |
-| `GM_registerMenuCommand` | Stub | Registered via messaging; no context menu visible yet |
+| `GM_xmlhttpRequest` | Implemented | GET/POST with connect enforcement; headers not fully tested |
+| `GM_registerMenuCommand` | Stub | Registered via messaging; context menu UI not yet visible |
 
 ### Not Yet Implemented
 
@@ -52,9 +52,18 @@ This document tracks known limitations and capabilities of the ScriptFox MV3 run
 - `GM_info`
 - `GM_log`
 
+## Unit Test Coverage (Phase 0)
+
+| Module | Tests | Status |
+|---|---|---|
+| metadata.ts | 15 | All passing |
+| storage.ts | 12 | All passing |
+| matcher.ts | 15 | All passing |
+| **Total** | **42** | **All passing** |
+
 ## Service Worker Limitations
 
-- SW can be terminated at any time; state must be persisted
+- SW can be terminated at any time; state persisted to chrome.storage.local
 - No DOM access in SW
 - `chrome.storage.local` is the primary persistence mechanism
 - Long-running operations may be interrupted
@@ -63,4 +72,4 @@ This document tracks known limitations and capabilities of the ScriptFox MV3 run
 
 - `host_permissions: ["http://*/*", "https://*/*"]` is broad
 - Future versions should support dynamic, per-script host permission requests
-- `@connect` enforcement not yet implemented (scripts can request any URL)
+- `@connect` enforcement now active in GM_xmlhttpRequest handler

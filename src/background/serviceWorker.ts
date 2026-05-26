@@ -135,9 +135,25 @@ async function handleMessage(
   }
 }
 
-async function handleGMXhr(message: BackgroundMessage & { url: string; method?: string; headers?: Record<string,string>; data?: string }): Promise<BackgroundResponse> {
+async function handleGMXhr(
+  message: BackgroundMessage & { scriptId: string; url: string; method?: string; headers?: Record<string, string>; data?: string }
+): Promise<BackgroundResponse> {
   if (!message.url) {
     return { success: false, error: 'Missing URL for GM_xmlhttpRequest' };
+  }
+
+  const scripts = await loadAllScripts();
+  const script = scripts.find((s) => s.id === message.scriptId);
+  if (script && script.meta.connect.length > 0) {
+    const allowed = script.meta.connect.some((pattern) => {
+      return matchesConnect(pattern, message.url);
+    });
+    if (!allowed) {
+      return {
+        success: false,
+        error: `URL "${message.url}" not allowed by @connect rules. Add @connect for this domain.`,
+      };
+    }
   }
 
   try {
@@ -157,5 +173,26 @@ async function handleGMXhr(message: BackgroundMessage & { url: string; method?: 
     };
   } catch (e) {
     return { success: false, error: (e as Error).message };
+  }
+}
+
+function matchesConnect(pattern: string, url: string): boolean {
+  try {
+    const u = new URL(url);
+    const host = u.hostname;
+
+    if (pattern === '*' || pattern === host) return true;
+    if (pattern === `*.${host.split('.').slice(-2).join('.')}`) return true;
+    if (pattern.startsWith('*.')) {
+      const domain = pattern.slice(2);
+      return host.endsWith(domain) || host === domain;
+    }
+    if (pattern.includes('*')) {
+      const regex = new RegExp('^' + pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$');
+      return regex.test(host);
+    }
+    return false;
+  } catch {
+    return false;
   }
 }
