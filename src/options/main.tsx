@@ -1,9 +1,10 @@
 import { render } from 'preact';
 import '../styles/theme.css';
-import { signal, computed } from '@preact/signals';
+import { signal } from '@preact/signals';
 import { sendMessage } from '../shared/messaging';
 import type { StoredScript } from '../shared/types';
 import { useEffect } from 'preact/hooks';
+import { getTestScriptList, getTestScript } from '../runtime/test-scripts';
 
 const scripts = signal<StoredScript[]>([]);
 const error = signal('');
@@ -154,10 +155,75 @@ function Dashboard() {
 function InstallPage({ onInstalled }: { onInstalled: () => void }) {
   const installError = signal('');
   const installSuccess = signal('');
+  const testStatus = signal<Record<string, string>>({});
 
   return (
     <div>
       <h2 style={{ fontSize: 18, marginBottom: 16 }}>Install Script</h2>
+
+      <div
+        style={{
+          marginBottom: 24,
+          padding: 16,
+          background: 'var(--color-bg-secondary)',
+          borderRadius: 'var(--radius-md)',
+          border: '2px solid var(--color-primary)',
+        }}
+      >
+        <h3 style={{ fontSize: 15, marginBottom: 8 }}>Test Scripts</h3>
+        <p class="text-muted" style={{ marginBottom: 12 }}>
+          Quick-install built-in test scripts to verify the extension works correctly.
+          Open the browser console to see test output.
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {getTestScriptList().map((ts) => (
+            <div
+              key={ts.key}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '8px 12px',
+                background: 'var(--color-bg)',
+                borderRadius: 'var(--radius-sm)',
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>{ts.name}</div>
+                <div class="text-muted">{ts.description}</div>
+              </div>
+              <button
+                class="btn btn-primary"
+                disabled={testStatus.value[ts.key] === 'installing'}
+                onClick={async () => {
+                  const script = getTestScript(ts.key);
+                  if (!script) return;
+                  testStatus.value = { ...testStatus.value, [ts.key]: 'installing' };
+                  testStatus.value = { ...testStatus.value };
+                  const res = await sendMessage({ type: 'install:script', code: script.code });
+                  if (res.success) {
+                    testStatus.value = { ...testStatus.value, [ts.key]: 'installed' };
+                    onInstalled();
+                  } else {
+                    testStatus.value = { ...testStatus.value, [ts.key]: 'error' };
+                  }
+                  testStatus.value = { ...testStatus.value };
+                }}
+              >
+                {testStatus.value[ts.key] === 'installing'
+                  ? 'Installing...'
+                  : testStatus.value[ts.key] === 'installed'
+                    ? 'Installed'
+                    : testStatus.value[ts.key] === 'error'
+                      ? 'Failed'
+                      : 'Install'}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <h3 style={{ fontSize: 15, marginBottom: 12 }}>Manual Install</h3>
       <p class="text-muted" style={{ marginBottom: 12 }}>
         Paste a userscript source code below (.user.js format).
       </p>
@@ -196,7 +262,7 @@ function InstallPage({ onInstalled }: { onInstalled: () => void }) {
             color: 'var(--color-text)',
             resize: 'vertical',
           }}
-          placeholder="// ==UserScript==&#10;// @name        My Script&#10;// @match       https://example.com/*&#10;// ==/UserScript==&#10;&#10;(function() {&#10;  console.log('Hello from ScriptFox!');&#10;})();"
+          placeholder={"// ==UserScript==\n// @name        My Script\n// @match       https://example.com/*\n// ==/UserScript==\n\n(function() {\n  console.log('Hello from ScriptFox!');\n})();"}
         />
         {installError.value && (
           <p style={{ color: 'var(--color-danger)', marginTop: 8 }}>
