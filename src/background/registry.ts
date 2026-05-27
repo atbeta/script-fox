@@ -17,10 +17,8 @@ let fallbackRegistered = false;
 export async function ensureFallbackRegistered(): Promise<void> {
   if (fallbackRegistered) return;
   try {
-    const runtime = getRuntimeApi();
-    const scripts = await chrome.scripting.getRegisteredContentScripts();
-    const already = scripts?.some((s) => s.id === 'scriptfox-bootstrap');
-    if (already) {
+    const existing = await chrome.scripting.getRegisteredContentScripts();
+    if (existing?.some((s) => s.id === 'scriptfox-bootstrap')) {
       fallbackRegistered = true;
       return;
     }
@@ -34,8 +32,13 @@ export async function ensureFallbackRegistered(): Promise<void> {
       allFrames: true,
     }]);
     fallbackRegistered = true;
-    console.log('[ScriptFox] Bootstrap content script registered (scripting fallback)');
+    console.log('[ScriptFox] Bootstrap content script registered');
   } catch (e) {
+    if ((e as Error).message?.includes('Duplicate script ID')) {
+      fallbackRegistered = true;
+      console.log('[ScriptFox] Bootstrap already registered (from previous session)');
+      return;
+    }
     console.error('[ScriptFox] Failed to register bootstrap content script:', e);
   }
 }
