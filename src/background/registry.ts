@@ -13,6 +13,35 @@ import { generateId } from '../shared/id';
 import { getUserScriptsApi, getRuntimeApi } from '../shared/browser-api';
 
 let fallbackRegistered = false;
+let relayRegistered = false;
+
+export async function ensureRelayRegistered(): Promise<void> {
+  if (relayRegistered) return;
+  try {
+    const existing = await chrome.scripting.getRegisteredContentScripts();
+    if (existing?.some((s) => s.id === 'scriptfox-relay')) {
+      relayRegistered = true;
+      return;
+    }
+
+    await chrome.scripting.registerContentScripts([{
+      id: 'scriptfox-relay',
+      js: ['content/relay.js'],
+      matches: ['<all_urls>'],
+      runAt: 'document_start',
+      world: 'ISOLATED',
+      allFrames: true,
+    }]);
+    relayRegistered = true;
+    console.log('[ScriptFox] Relay content script registered');
+  } catch (e) {
+    if ((e as Error).message?.includes('Duplicate script ID')) {
+      relayRegistered = true;
+      return;
+    }
+    console.error('[ScriptFox] Failed to register relay:', e);
+  }
+}
 
 export async function ensureFallbackRegistered(): Promise<void> {
   if (fallbackRegistered) return;
@@ -98,6 +127,7 @@ export async function toggleScript(scriptId: string, enabled: boolean): Promise<
 
 export async function restoreAllScripts(): Promise<void> {
   await unregisterFallback();
+  await ensureRelayRegistered();
 
   const userScripts = getUserScriptsApi();
   if (userScripts) {
@@ -242,20 +272,30 @@ function generateGMApiShim(scriptId: string): string {
   const id = JSON.stringify(scriptId);
 
   return `
-var _gmStore = {};
+var _sfReqId = 0;
+var _sfScriptId = ${id};
 
 function _gmMsg(type, payload) {
   return new Promise(function(resolve) {
-    chrome.runtime.sendMessage(
-      { type: type, scriptId: ${id}, key: payload.key, value: payload.value },
-      function(resp) {
-        if (resp && resp.success) {
-          resolve(resp);
-        } else {
-          resolve({ success: false, error: resp && resp.error });
+    var reqId = _sfScriptId + '_' + (++_sfReqId);
+    function handler(e) {
+      if (e.source !== window) return;
+      try {
+        var data = JSON.parse(e.data);
+        if (data && data.ns === '__sf__' && data.direction === 'response' && data.requestId === reqId) {
+          window.removeEventListener('message', handler);
+          resolve(data.response || { success: false });
         }
-      }
-    );
+      } catch(_) {}
+    }
+    window.addEventListener('message', handler);
+    var msg = Object.assign({ type: type, scriptId: ${id} }, payload);
+    window.postMessage(JSON.stringify({
+      ns: '__sf__',
+      direction: 'request',
+      requestId: reqId,
+      message: msg
+    }), '*');
   });
 }
 
@@ -327,10 +367,11 @@ var GM_registerMenuCommand = function(name, callback) {
 };
 
 document.addEventListener('__scriptfox_cmd__', function(e) {
-  if (!e.detail) return;
-  var cb = window.__sf_cmds && window.__sf_cmds[e.detail];
-  if (typeof cb === 'function') {
-    try { cb(); } catch (err) { console.error('[ScriptFox] Menu command error:', err); }
+  if (e.data && e.data.ns === '__sf_cmd__') {
+    var cb = window.__sf_cmds && window.__sf_cmds[e.data.name];
+    if (typeof cb === 'function') {
+      try { cb(); } catch (err) { console.error('[ScriptFox] Menu command error:', err); }
+    }
   }
 });
 `;

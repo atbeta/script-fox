@@ -136,7 +136,7 @@ async function handleMessage(
       }
 
       case 'gm:xhr': {
-        return handleGMXhr(message);
+        return await handleGMXhr(message);
       }
 
       case 'gm:register-menu': {

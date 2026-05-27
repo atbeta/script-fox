@@ -16,10 +16,12 @@ export default defineConfig({
         popup: resolve(__dirname, 'src/popup/index.html'),
         options: resolve(__dirname, 'src/options/index.html'),
         'content/bootstrap': resolve(__dirname, 'src/content/bootstrap.ts'),
+        'content/relay': resolve(__dirname, 'src/content/relay.ts'),
       },
       output: {
         entryFileNames: (chunkInfo) => {
           if (chunkInfo.name === 'content/bootstrap') return 'content/bootstrap.js';
+          if (chunkInfo.name === 'content/relay') return 'content/relay.js';
           return '[name]/[name].js';
         },
         chunkFileNames: 'chunks/[name].[hash].js',

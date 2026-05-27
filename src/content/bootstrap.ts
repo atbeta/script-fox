@@ -82,7 +82,7 @@ function evalScript(code: string, scriptId: string, scriptName: string, isMainWo
         function _gmCall(type, payload) {
           return new Promise(function(resolve) {
             chrome.runtime.sendMessage(
-              { type: type, scriptId: SCRIPT_ID, key: payload.key, value: payload.value },
+              Object.assign({ type: type, scriptId: SCRIPT_ID }, payload),
               function(resp) { resolve(resp || { success: false }); }
             );
           });
@@ -137,10 +137,12 @@ function evalScript(code: string, scriptId: string, scriptName: string, isMainWo
           _gmCall('gm:register-menu', { key: name });
         };
 
-        document.addEventListener('__scriptfox_cmd__', function(e) {
-          if (!e.detail) return;
-          var cb = __sf_cmds[e.detail];
-          if (typeof cb === 'function') { try { cb(); } catch(err) {} }
+        window.addEventListener('message', function(e) {
+          if (e.source !== window) return;
+          if (e.data && e.data.ns === '__sf_cmd__') {
+            var cb = __sf_cmds[e.data.name];
+            if (typeof cb === 'function') { try { cb(); } catch(err) {} }
+          }
         });
 
         try { ${code} } catch(e) {

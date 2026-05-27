@@ -45,7 +45,7 @@ export async function triggerMenuCommand(
       target: { tabId, allFrames: false },
       world: 'MAIN' as any,
       func: (name: string) => {
-        document.dispatchEvent(new CustomEvent('__scriptfox_cmd__', { detail: name }));
+        window.postMessage({ ns: '__sf_cmd__', name }, '*');
       },
       args: [commandName],
     });
