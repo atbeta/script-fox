@@ -26,7 +26,8 @@
   "permissions": [
     "storage",
     "scripting",
-    "userScripts"
+    "userScripts",
+    "alarms"
   ],
   "host_permissions": [
     "http://*/*",

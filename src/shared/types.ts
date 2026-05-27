@@ -100,6 +100,8 @@ export type BackgroundMessage =
   | { type: 'preview:script'; code: string }
   | { type: 'delete:script'; scriptId: string }
   | { type: 'update:script'; scriptId: string; code: string }
+  | { type: 'export:scripts'; format: 'json' }
+  | { type: 'import:scripts'; data: string; strategy: 'merge' | 'replace' }
   | GMValueRequest
   | GMXhrRequest
   | GMMenuRequest;

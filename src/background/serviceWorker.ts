@@ -1,19 +1,24 @@
 import { registerScript, unregisterScript, toggleScript, restoreAllScripts } from './registry';
 import { loadAllScripts, getGMValues, setGMValue, deleteGMValue, listGMKeys } from '../shared/storage';
 import { matchScripts } from '../runtime/matcher';
+import { setupUpdateChecker } from './update-checker';
+import { exportScriptsAsJSON, importScriptsFromJSON } from './io';
 import type { BackgroundMessage, BackgroundResponse, RuntimeScript } from '../shared/types';
 
 chrome.runtime.onInstalled.addListener(() => {
   console.log('[ScriptFox] Extension installed/updated');
   restoreAllScripts();
+  setupUpdateChecker();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   console.log('[ScriptFox] Browser startup - restoring scripts');
   restoreAllScripts();
+  setupUpdateChecker();
 });
 
 restoreAllScripts();
+setupUpdateChecker();
 
 chrome.runtime.onMessage.addListener(
   (
@@ -92,6 +97,17 @@ async function handleMessage(
         await unregisterScript(script.id);
         await registerScript(message.code);
         return { success: true };
+      }
+
+      case 'export:scripts': {
+        const json = await exportScriptsAsJSON();
+        return { success: true, data: json };
+      }
+
+      case 'import:scripts': {
+        const result = await importScriptsFromJSON(message.data, message.strategy);
+        await restoreAllScripts();
+        return { success: true, data: result };
       }
 
       case 'gm:get': {
