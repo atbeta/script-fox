@@ -29,11 +29,24 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   clearMenuCommands(tabId);
 });
 
-chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.status === 'loading') {
     clearMenuCommands(tabId);
+    if (tab.url) updateBadge(tabId, tab.url);
   }
 });
+
+async function updateBadge(tabId: number, url: string) {
+  const allScripts = await loadAllScripts();
+  const matched = matchScripts(url, allScripts).filter(s => s.enabled);
+  const count = matched.length;
+  if (count > 0) {
+    chrome.action.setBadgeText({ tabId, text: String(count) });
+    chrome.action.setBadgeBackgroundColor({ tabId, color: '#6366f1' });
+  } else {
+    chrome.action.setBadgeText({ tabId, text: '' });
+  }
+}
 
 listenMessages(
   (message, sender): Promise<BackgroundResponse> => {
