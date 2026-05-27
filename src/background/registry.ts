@@ -216,6 +216,7 @@ async function registerUserScript(script: StoredScript): Promise<void> {
     }
 
     const world = determineWorld(script.meta.grant);
+    const requireCode = await fetchRequiredScripts(script);
 
     await userScripts.register([
       {
@@ -225,7 +226,7 @@ async function registerUserScript(script: StoredScript): Promise<void> {
         world,
         js: [
           {
-            code: wrapScriptCode(script),
+            code: wrapScriptCode(script, requireCode),
           },
         ],
       },
@@ -294,11 +295,34 @@ function convertRunAt(runAt: ScriptMeta['runAt']): 'document_start' | 'document_
   }
 }
 
-function wrapScriptCode(script: StoredScript): string {
+async function fetchRequiredScripts(script: StoredScript): Promise<string> {
+  const urls = script.meta.require;
+  if (!urls || urls.length === 0) return '';
+
+  const parts: string[] = [];
+  for (const url of urls) {
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) {
+        console.warn(`[ScriptFox] @require fetch failed for "${script.name}": HTTP ${resp.status} ${url}`);
+        continue;
+      }
+      const code = await resp.text();
+      parts.push(`/* @require ${url} */\n${code}\n`);
+    } catch (e) {
+      console.warn(`[ScriptFox] @require fetch error for "${script.name}": ${url}`, e);
+    }
+  }
+  return parts.join('\n');
+}
+
+function wrapScriptCode(script: StoredScript, requireCode?: string): string {
   return `
 (function() {
   var SCRIPT_ID = ${JSON.stringify(script.id)};
   var SCRIPT_NAME = ${JSON.stringify(script.name)};
+
+  ${requireCode || ''}
 
   ${generateGMApiShim(script.id)}
 
