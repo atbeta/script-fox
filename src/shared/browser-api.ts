@@ -15,8 +15,12 @@ export function sendRuntimeMessage<T = unknown>(message: unknown): Promise<T> {
   if (typeof browser !== 'undefined') {
     return (api.runtime.sendMessage as any)(message) as Promise<T>;
   }
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     api.runtime.sendMessage(message, (response: T) => {
+      if (api.runtime.lastError) {
+        reject(new Error(api.runtime.lastError.message));
+        return;
+      }
       resolve(response);
     });
   });

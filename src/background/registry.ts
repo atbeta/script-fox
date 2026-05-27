@@ -99,9 +99,52 @@ export async function registerScript(code: string): Promise<StoredScript> {
     updatedAt: Date.now(),
   };
 
-  await saveScript(script);
   await registerUserScript(script);
+  try {
+    await saveScript(script);
+  } catch (e) {
+    await unregisterUserScript(script.id);
+    throw e;
+  }
   return script;
+}
+
+export async function updateScript(scriptId: string, code: string): Promise<StoredScript> {
+  const scripts = await loadAllScripts();
+  const previous = scripts.find((s) => s.id === scriptId);
+  if (!previous) {
+    throw new Error('Script not found');
+  }
+
+  const meta = parseMetadata(code);
+  const updated: StoredScript = {
+    ...previous,
+    name: meta.name || 'Untitled Script',
+    namespace: meta.namespace,
+    version: meta.version,
+    description: meta.description,
+    code,
+    meta,
+    updatedAt: Date.now(),
+  };
+
+  if (!updated.enabled) {
+    await saveScript(updated);
+    return updated;
+  }
+
+  try {
+    await registerUserScript(updated);
+    await saveScript(updated);
+    return updated;
+  } catch (e) {
+    try {
+      await registerUserScript(previous);
+    } catch (restoreError) {
+      console.error(`[ScriptFox] Failed to restore previous script "${previous.name}":`, restoreError);
+    }
+    throw e;
+  }
 }
 
 export async function unregisterScript(scriptId: string): Promise<void> {

@@ -14,13 +14,16 @@ export function registerMenuCommand(
   commandName: string
 ): void {
   const existing = commandsByTab.get(tabId) || [];
-  existing.push({
+  const withoutDuplicate = existing.filter(
+    (cmd) => !(cmd.scriptId === scriptId && cmd.commandName === commandName)
+  );
+  withoutDuplicate.push({
     scriptId,
     scriptName,
     commandName,
     registeredAt: Date.now(),
   });
-  commandsByTab.set(tabId, existing);
+  commandsByTab.set(tabId, withoutDuplicate);
   console.log(`[ScriptFox] Menu command "(${scriptName}) ${commandName}" on tab ${tabId}`);
 }
 

@@ -1,11 +1,11 @@
-import { registerScript, unregisterScript, toggleScript, restoreAllScripts } from './registry';
+import { registerScript, unregisterScript, toggleScript, restoreAllScripts, updateScript } from './registry';
 import { loadAllScripts, getGMValues, setGMValue, deleteGMValue, listGMKeys } from '../shared/storage';
 import { matchScripts } from '../runtime/matcher';
 import { setupUpdateChecker } from './update-checker';
 import { exportScriptsAsJSON, importScriptsFromJSON } from './io';
 import { getRuntimeApi } from '../shared/browser-api';
 import { listenMessages } from '../shared/messaging';
-import { registerMenuCommand, getMenuCommands, triggerMenuCommand } from './menu-commands';
+import { registerMenuCommand, getMenuCommands, triggerMenuCommand, clearMenuCommands } from './menu-commands';
 import type { BackgroundMessage, BackgroundResponse, RuntimeScript } from '../shared/types';
 
 const runtime = getRuntimeApi();
@@ -24,6 +24,16 @@ runtime.onStartup.addListener(() => {
 
 restoreAllScripts();
 setupUpdateChecker();
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  clearMenuCommands(tabId);
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status === 'loading') {
+    clearMenuCommands(tabId);
+  }
+});
 
 listenMessages(
   (message, sender): Promise<BackgroundResponse> => {
@@ -90,13 +100,7 @@ async function handleMessage(
       }
 
       case 'update:script': {
-        const scripts = await loadAllScripts();
-        const script = scripts.find((s) => s.id === message.scriptId);
-        if (!script) {
-          return { success: false, error: 'Script not found' };
-        }
-        await unregisterScript(script.id);
-        await registerScript(message.code);
+        await updateScript(message.scriptId, message.code);
         return { success: true };
       }
 

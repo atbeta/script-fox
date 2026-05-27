@@ -1,12 +1,13 @@
 import { render } from 'preact';
 import '../styles/theme.css';
-import { signal, computed } from '@preact/signals';
+import { signal, computed, useSignal } from '@preact/signals';
 import { sendMessage } from '../shared/messaging';
 import type { StoredScript, ScriptMeta } from '../shared/types';
 import { useEffect } from 'preact/hooks';
 import { getTestScriptList, getTestScript } from '../runtime/test-scripts';
 import { parseMetadataDetailed, type ParseWarning } from '../runtime/metadata';
 import { CodeEditor } from './CodeEditor';
+import { MetadataPreview } from './MetadataPreview';
 
 const scripts = signal<StoredScript[]>([]);
 const error = signal('');
@@ -73,6 +74,7 @@ function Dashboard() {
       {activeTab.value === 'scripts' &&
         (editingScriptId.value ? (
           <EditorPage
+            key={editingScriptId.value}
             scriptId={editingScriptId.value}
             scripts={scripts.value}
             onClose={() => {
@@ -290,10 +292,10 @@ function EditorPage({
     return null;
   }
 
-  const code = signal(script.code);
-  const saveError = signal('');
-  const saveSuccess = signal('');
-  const saving = signal(false);
+  const code = useSignal(script.code);
+  const saveError = useSignal('');
+  const saveSuccess = useSignal('');
+  const saving = useSignal(false);
 
   return (
     <div>
@@ -351,8 +353,8 @@ function EditorPage({
 }
 
 function SettingsTab() {
-  const importStatus = signal('');
-  const importError = signal('');
+  const importStatus = useSignal('');
+  const importError = useSignal('');
 
   return (
     <div>
@@ -454,11 +456,11 @@ function SettingsTab() {
 }
 
 function InstallPage({ onInstalled }: { onInstalled: () => void }) {
-  const code = signal('');
-  const installError = signal('');
-  const installSuccess = signal('');
-  const testStatus = signal<Record<string, string>>({});
-  const previewData = signal<{
+  const code = useSignal('');
+  const installError = useSignal('');
+  const installSuccess = useSignal('');
+  const testStatus = useSignal<Record<string, string>>({});
+  const previewData = useSignal<{
     meta: ScriptMeta;
     warnings: ParseWarning[];
     hasBlock: boolean;
@@ -502,24 +504,6 @@ function InstallPage({ onInstalled }: { onInstalled: () => void }) {
     } else {
       installError.value = res.error || 'Install failed';
     }
-  }
-
-  function riskLevel(meta: ScriptMeta): { level: string; color: string } {
-    const allUrls = meta.match.some(
-      (m) => m === '<all_urls>' || m === '*://*/*' || m === 'http*://*/*'
-    ) || meta.include.some(
-      (m) => m === '<all_urls>' || m === '*://*/*' || m === 'http*://*/*' || m === '*'
-    );
-    const hasConnect = meta.connect.length > 0;
-    const grantCount = meta.grant.filter((g) => g !== 'none').length;
-
-    if (allUrls && (hasConnect || grantCount > 3)) {
-      return { level: 'High - Wide access with network and API permissions', color: 'var(--color-danger)' };
-    }
-    if (allUrls || hasConnect) {
-      return { level: 'Medium - Access to multiple sites or network', color: 'var(--color-warning)' };
-    }
-    return { level: 'Low - Limited access', color: 'var(--color-success)' };
   }
 
   return (
@@ -632,118 +616,14 @@ function InstallPage({ onInstalled }: { onInstalled: () => void }) {
       </div>
 
       {previewData.value && (
-        <div
-          style={{
-            marginTop: 16,
-            padding: 16,
-            background: 'var(--color-bg-secondary)',
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--color-border)',
-          }}
-        >
-          <h4 style={{ fontSize: 14, marginBottom: 12 }}>Script Preview</h4>
-
-          {!previewData.value.hasBlock && (
-            <div
-              style={{
-                padding: '8px 12px',
-                background: '#fef3c7',
-                color: '#92400e',
-                borderRadius: 'var(--radius-sm)',
-                marginBottom: 12,
-                fontSize: 13,
-              }}
-            >
-              No metadata block found.
-            </div>
-          )}
-
-          <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
-            <tbody>
-              <MetadataRow label="Name" value={previewData.value.meta.name || '(unnamed)'} />
-              {previewData.value.meta.version && <MetadataRow label="Version" value={previewData.value.meta.version} />}
-              {previewData.value.meta.description && <MetadataRow label="Description" value={previewData.value.meta.description} />}
-              {previewData.value.meta.match.length > 0 && (
-                <MetadataRow label="Matches" value={previewData.value.meta.match.join(', ')} mono />
-              )}
-              {previewData.value.meta.include.length > 0 && (
-                <MetadataRow label="Includes" value={previewData.value.meta.include.join(', ')} mono />
-              )}
-              {previewData.value.meta.grant.length > 0 && (
-                <MetadataRow label="Grants" value={previewData.value.meta.grant.join(', ')} />
-              )}
-              {previewData.value.meta.connect.length > 0 && (
-                <MetadataRow label="Connects" value={previewData.value.meta.connect.join(', ')} mono />
-              )}
-              <tr>
-                <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)' }}>
-                  Risk
-                </td>
-                <td style={{ padding: 4 }}>
-                  <span style={{ color: riskLevel(previewData.value.meta).color, fontWeight: 600 }}>
-                    {riskLevel(previewData.value.meta).level}
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          {previewData.value.warnings.length > 0 && (
-            <div style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 13, color: 'var(--color-warning)', fontWeight: 600, marginBottom: 4 }}>
-                Warnings
-              </div>
-              {previewData.value.warnings.map((w, i) => (
-                <div
-                  key={i}
-                  style={{
-                    fontSize: 12,
-                    padding: '4px 8px',
-                    background: '#fef3c7',
-                    color: '#92400e',
-                    borderRadius: 'var(--radius-sm)',
-                    marginBottom: 4,
-                  }}
-                >
-                  {w.message}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {previewData.value.existingScript && (
-            <div
-              style={{
-                marginTop: 12,
-                padding: '8px 12px',
-                background: '#dbeafe',
-                color: '#1e40af',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: 13,
-              }}
-            >
-              A script with the same name and namespace is already installed
-              ({previewData.value.existingScript.name}
-              {previewData.value.existingScript.version ? ` v${previewData.value.existingScript.version}` : ''}).
-              Installing will update it.
-            </div>
-          )}
-        </div>
+        <MetadataPreview
+          meta={previewData.value.meta}
+          warnings={previewData.value.warnings}
+          hasBlock={previewData.value.hasBlock}
+          existingScript={previewData.value.existingScript}
+        />
       )}
     </div>
-  );
-}
-
-function MetadataRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <tr>
-      <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)', whiteSpace: 'nowrap', verticalAlign: 'top' }}>
-        {label}
-      </td>
-      <td style={{ padding: 4, fontFamily: mono ? 'var(--font-mono)' : undefined, fontSize: mono ? 12 : 13, wordBreak: 'break-all' }}>
-        {value}
-      </td>
-    </tr>
   );
 }
 
