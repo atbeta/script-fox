@@ -1,4 +1,8 @@
 (async function bootstrap() {
+  if (chrome.userScripts) {
+    return;
+  }
+
   const url = location.href;
   const tabId = await getTabId();
 
