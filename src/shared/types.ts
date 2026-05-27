@@ -110,7 +110,13 @@ export type BackgroundMessage =
   | GMNotificationRequest
   | GMOpenTabRequest
   | GMResourceRequest
-  | GMDownloadRequest;
+  | GMDownloadRequest
+  | AIAnalyzeRequest;
+
+export interface AIAnalyzeRequest {
+  type: 'ai:analyze';
+  code: string;
+}
 
 export interface GMNotificationRequest {
   type: 'gm:notification';

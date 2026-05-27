@@ -371,6 +371,54 @@ function SettingsPage() {
             </div>
           </div>
         </div>
+
+        <div style={{ padding: '16px 0' }}>
+          <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>AI Assistant</h3>
+          <p class="text-muted" style={{ marginBottom: 12 }}>
+            AI-powered script safety analysis and coding assistance. Chrome 136+ provides free on-device AI via Gemini Nano.
+            Or bring your own API key.
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--color-surface-3)', borderRadius: 'var(--radius-sm)' }}>
+              <span style={{ fontSize: 13, fontWeight: 500 }}>Chrome Built-in AI (Gemini Nano)</span>
+              <span class="badge badge-info">Auto-detect</span>
+            </div>
+            <details style={{ fontSize: 13 }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 500, padding: '4px 0' }}>OpenAI (or compatible)</summary>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                <input type="password" placeholder="sk-..." id="sf-openai-key" style={{ fontSize: 12, padding: '8px 12px' }} />
+                <input type="text" placeholder="Endpoint (default: api.openai.com)" id="sf-openai-endpoint" style={{ fontSize: 12, padding: '8px 12px' }} />
+                <input type="text" placeholder="Model (default: gpt-4o-mini)" id="sf-openai-model" style={{ fontSize: 12, padding: '8px 12px' }} />
+                <button class="btn btn-primary" style={{ fontSize: 12, padding: '6px 12px', alignSelf: 'flex-start' }}
+                  onClick={async () => {
+                    const key = (document.getElementById('sf-openai-key') as HTMLInputElement)?.value;
+                    if (!key) return;
+                    const ep = (document.getElementById('sf-openai-endpoint') as HTMLInputElement)?.value;
+                    const model = (document.getElementById('sf-openai-model') as HTMLInputElement)?.value;
+                    const prev = (await chrome.storage.local.get('sf_ai_config')).sf_ai_config || {};
+                    await chrome.storage.local.set({ sf_ai_config: { ...prev, openai: { apiKey: key, endpoint: ep || undefined, model: model || undefined } } });
+                    alert('OpenAI config saved!');
+                  }}>Save</button>
+              </div>
+            </details>
+            <details style={{ fontSize: 13 }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 500, padding: '4px 0' }}>Anthropic Claude</summary>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                <input type="password" placeholder="sk-ant-..." id="sf-anthropic-key" style={{ fontSize: 12, padding: '8px 12px' }} />
+                <input type="text" placeholder="Model (default: claude-3-haiku)" id="sf-anthropic-model" style={{ fontSize: 12, padding: '8px 12px' }} />
+                <button class="btn btn-primary" style={{ fontSize: 12, padding: '6px 12px', alignSelf: 'flex-start' }}
+                  onClick={async () => {
+                    const key = (document.getElementById('sf-anthropic-key') as HTMLInputElement)?.value;
+                    if (!key) return;
+                    const model = (document.getElementById('sf-anthropic-model') as HTMLInputElement)?.value;
+                    const prev = (await chrome.storage.local.get('sf_ai_config')).sf_ai_config || {};
+                    await chrome.storage.local.set({ sf_ai_config: { ...prev, anthropic: { apiKey: key, model: model || undefined } } });
+                    alert('Anthropic config saved!');
+                  }}>Save</button>
+              </div>
+            </details>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -430,7 +478,7 @@ function InstallPage({ onInstalled }: { onInstalled: () => void }) {
           else installError.value = res.error || 'Install failed';
         }} disabled={!code.value.trim()}>Install</button>
       </div>
-      {previewData.value && <MetadataPreview meta={previewData.value.meta} warnings={previewData.value.warnings} hasBlock={previewData.value.hasBlock} existingScript={previewData.value.existingScript} />}
+      {previewData.value && <MetadataPreview meta={previewData.value.meta} warnings={previewData.value.warnings} hasBlock={previewData.value.hasBlock} existingScript={previewData.value.existingScript} scriptCode={code.value} />}
     </div>
   );
 }

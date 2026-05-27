@@ -6,6 +6,7 @@ import { exportScriptsAsJSON, importScriptsFromJSON } from './io';
 import { getRuntimeApi } from '../shared/browser-api';
 import { listenMessages } from '../shared/messaging';
 import { registerMenuCommand, getMenuCommands, triggerMenuCommand, clearMenuCommands } from './menu-commands';
+import { analyzeScriptSafety, isAIEnabled } from './ai-providers';
 import { setupContextMenu } from './context-menu';
 import type { BackgroundMessage, BackgroundResponse, RuntimeScript } from '../shared/types';
 
@@ -223,6 +224,15 @@ async function handleMessage(
       case 'trigger:menu-command': {
         const ok = await triggerMenuCommand(message.tabId, message.commandName);
         return { success: ok };
+      }
+
+      case 'ai:analyze': {
+        try {
+          const result = await analyzeScriptSafety(message.code);
+          return { success: true, data: result };
+        } catch (e) {
+          return { success: false, error: (e as Error).message };
+        }
       }
 
       default:

@@ -2,17 +2,23 @@ import type { ScriptMeta } from '../shared/types';
 import type { ParseWarning } from '../runtime/metadata';
 import { getScriptRisk } from './script-risk';
 import { checkCompatibility } from '../runtime/compatibility';
+import { useSignal } from '@preact/signals';
+import { sendMessage } from '../shared/messaging';
 
 interface MetadataPreviewProps {
   meta: ScriptMeta;
   warnings: ParseWarning[];
   hasBlock: boolean;
   existingScript: { id: string; name: string; version?: string } | null;
+  scriptCode?: string;
 }
 
-export function MetadataPreview({ meta, warnings, hasBlock, existingScript }: MetadataPreviewProps) {
+export function MetadataPreview({ meta, warnings, hasBlock, existingScript, scriptCode }: MetadataPreviewProps) {
   const risk = getScriptRisk(meta);
   const compatIssues = checkCompatibility(meta);
+  const aiResult = useSignal('');
+  const aiLoading = useSignal(false);
+  const aiError = useSignal('');
 
   return (
     <div style={{
@@ -77,6 +83,37 @@ export function MetadataPreview({ meta, warnings, hasBlock, existingScript }: Me
         <div style={{ marginTop: 12, padding: '8px 12px', background: '#dbeafe', color: '#1e40af', borderRadius: 'var(--radius-sm)', fontSize: 13 }}>
           A script with the same name and namespace is already installed ({existingScript.name}
           {existingScript.version ? ` v${existingScript.version}` : ''}). Installing will update it.
+        </div>
+      )}
+
+      {scriptCode && (
+        <div style={{ marginTop: 14, padding: 12, background: 'var(--color-surface-3)', borderRadius: 'var(--radius-sm)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>AI Safety Check</span>
+            <button
+              class="btn btn-primary"
+              style={{ fontSize: 11, padding: '4px 12px' }}
+              disabled={aiLoading.value}
+              onClick={async () => {
+                aiLoading.value = true; aiResult.value = ''; aiError.value = '';
+                try {
+                  const res = await sendMessage<string>({ type: 'ai:analyze', code: scriptCode });
+                  if (res.success && res.data) aiResult.value = res.data;
+                  else aiError.value = res.error || 'Analysis failed';
+                } catch (e) { aiError.value = (e as Error).message; }
+                aiLoading.value = false;
+              }}>
+              {aiLoading.value ? 'Analyzing...' : 'Analyze'}
+            </button>
+          </div>
+          {aiResult.value && (
+            <div style={{ fontSize: 12, lineHeight: 1.7, whiteSpace: 'pre-wrap', color: 'var(--color-text-secondary)' }}>
+              {aiResult.value}
+            </div>
+          )}
+          {aiError.value && (
+            <div style={{ fontSize: 12, color: 'var(--color-danger)', marginTop: 4 }}>{aiError.value}</div>
+          )}
         </div>
       )}
     </div>
