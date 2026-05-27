@@ -108,6 +108,29 @@ function ScriptsPage({ scripts: list, loading: ld, error: err, searchQuery: sq, 
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
         <h2 style={{ fontSize: 18, fontWeight: 700, flex: 1 }}>Scripts</h2>
+        <button class="btn btn-primary" style={{ fontSize: 12, padding: '6px 14px' }} onClick={() => {
+          const template = `// ==UserScript==
+// @name        New Script
+// @namespace   scriptfox
+// @version     0.1
+// @description Describe your script
+// @match       *://*/*
+// @grant       none
+// ==/UserScript==
+
+(function() {
+  'use strict';
+  console.log('Hello from ScriptFox!');
+})();`;
+          sendMessage<StoredScript>({ type: 'install:script', code: template }).then(res => {
+            if (res.success) {
+              onRefresh();
+              // Editing will be opened after refresh
+            }
+          });
+        }}>
+          + New Script
+        </button>
         <span class="badge badge-neutral">{list.length}</span>
       </div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
@@ -191,6 +214,7 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
   const script = allScripts.find(s => s.id === scriptId);
   if (!script) { onClose(); return null; }
   const code = useSignal(script.code), saveError = useSignal(''), saveSuccess = useSignal(''), saving = useSignal(false);
+  const aiResult = useSignal(''), aiLoading = useSignal(false), aiError = useSignal('');
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
@@ -202,11 +226,35 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
       </div>
       {saveError.value && <div style={{ padding: '8px 12px', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-sm)', marginBottom: 8, fontSize: 12 }}>{saveError}</div>}
       {saveSuccess.value && <div style={{ padding: '8px 12px', background: 'var(--color-success-bg)', color: 'var(--color-success)', borderRadius: 'var(--radius-sm)', marginBottom: 8, fontSize: 12 }}>{saveSuccess}</div>}
-      <CodeEditor value={code.value} onChange={(v) => (code.value = v)} style={{ height: 460, overflow: 'auto', borderRadius: 'var(--radius-md)' }} />
-      <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
+      <CodeEditor value={code.value} onChange={(v) => (code.value = v)} style={{ height: 400, overflow: 'auto', borderRadius: 'var(--radius-md)' }} />
+
+      <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
+        <button
+          class="btn btn-secondary"
+          style={{ fontSize: 12 }}
+          disabled={aiLoading.value}
+          onClick={async () => {
+            aiLoading.value = true; aiResult.value = ''; aiError.value = '';
+            try {
+              const res = await sendMessage<string>({ type: 'ai:analyze', code: code.value });
+              if (res.success && res.data) aiResult.value = res.data;
+              else aiError.value = res.error || 'Analysis failed';
+            } catch (e) { aiError.value = (e as Error).message; }
+            aiLoading.value = false;
+          }}>
+          {aiLoading.value ? 'Analyzing...' : 'AI Review'}
+        </button>
+        <div style={{ flex: 1 }} />
         <button class="btn btn-secondary" onClick={onClose}>Cancel</button>
         <button class="btn btn-primary" disabled={saving.value} onClick={async () => { saving.value = true; saveError.value = ''; saveSuccess.value = ''; const res = await sendMessage({ type: 'update:script', scriptId, code: code.value }); if (res.success) { saveSuccess.value = 'Saved!'; setTimeout(onClose, 600); } else { saveError.value = res.error || 'Save failed'; } saving.value = false; }}>{saving.value ? 'Saving...' : 'Save Changes'}</button>
       </div>
+
+      {aiResult.value && (
+        <div style={{ marginTop: 12, padding: 12, background: 'var(--color-surface-3)', borderRadius: 'var(--radius-sm)', fontSize: 12, lineHeight: 1.7, whiteSpace: 'pre-wrap', color: 'var(--color-text-secondary)', maxHeight: 200, overflow: 'auto' }}>
+          {aiResult.value}
+        </div>
+      )}
+      {aiError.value && <div style={{ fontSize: 12, color: 'var(--color-danger)', marginTop: 4 }}>{aiError}</div>}
     </div>
   );
 }
