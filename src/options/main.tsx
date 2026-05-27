@@ -1,16 +1,30 @@
 import { render } from 'preact';
 import '../styles/theme.css';
-import { signal } from '@preact/signals';
+import { signal, computed } from '@preact/signals';
 import { sendMessage } from '../shared/messaging';
 import type { StoredScript, ScriptMeta } from '../shared/types';
 import { useEffect } from 'preact/hooks';
 import { getTestScriptList, getTestScript } from '../runtime/test-scripts';
 import { parseMetadataDetailed, type ParseWarning } from '../runtime/metadata';
+import { CodeEditor } from './CodeEditor';
 
 const scripts = signal<StoredScript[]>([]);
 const error = signal('');
 const loading = signal(true);
 const activeTab = signal<'scripts' | 'install' | 'settings'>('scripts');
+const editingScriptId = signal<string | null>(null);
+const searchQuery = signal('');
+
+const filteredScripts = computed(() => {
+  const q = searchQuery.value.toLowerCase();
+  if (!q) return scripts.value;
+  return scripts.value.filter(
+    (s) =>
+      s.name.toLowerCase().includes(q) ||
+      (s.meta.description || '').toLowerCase().includes(q) ||
+      s.meta.namespace?.toLowerCase().includes(q)
+  );
+});
 
 async function loadScripts() {
   try {
@@ -56,100 +70,348 @@ function Dashboard() {
         </div>
       </div>
 
-      {activeTab.value === 'scripts' && (
-        <div>
-          <h2 style={{ fontSize: 18, marginBottom: 16 }}>Installed Scripts</h2>
-          {loading.value ? (
-            <p class="text-muted">Loading...</p>
-          ) : error.value ? (
-            <p style={{ color: 'var(--color-danger)' }}>{error}</p>
-          ) : scripts.value.length === 0 ? (
-            <div
-              style={{
-                textAlign: 'center',
-                padding: 48,
-                color: 'var(--color-text-secondary)',
-              }}
-            >
-              <p>No scripts installed yet.</p>
-              <p style={{ marginTop: 8 }}>
-                Go to the <strong>Install</strong> tab to add one.
-              </p>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {scripts.value.map((s) => (
-                <div
-                  key={s.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '12px 16px',
-                    background: 'var(--color-bg-secondary)',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid var(--color-border)',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 600 }}>{s.name}</div>
-                    <div class="text-muted">
-                      {s.meta.description || 'No description'}
-                    </div>
-                    <div class="text-muted">
-                      v{s.meta.version || '0.0'} |{' '}
-                      {s.enabled ? (
-                        <span style={{ color: 'var(--color-success)' }}>Active</span>
-                      ) : (
-                        <span>Disabled</span>
-                      )}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button
-                      class={`btn ${s.enabled ? 'btn-secondary' : 'btn-primary'}`}
-                      onClick={async () => {
-                        await sendMessage({
-                          type: 'toggle:script',
-                          scriptId: s.id,
-                          enabled: !s.enabled,
-                        });
-                        loadScripts();
-                      }}
-                    >
-                      {s.enabled ? 'Disable' : 'Enable'}
-                    </button>
-                    <button
-                      class="btn btn-danger"
-                      onClick={async () => {
-                        if (!confirm(`Delete "${s.name}"? This cannot be undone.`)) return;
-                        await sendMessage({
-                          type: 'delete:script',
-                          scriptId: s.id,
-                        });
-                        loadScripts();
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {activeTab.value === 'scripts' &&
+        (editingScriptId.value ? (
+          <EditorPage
+            scriptId={editingScriptId.value}
+            scripts={scripts.value}
+            onClose={() => {
+              editingScriptId.value = null;
+              loadScripts();
+            }}
+          />
+        ) : (
+          <ScriptsList
+            scripts={filteredScripts.value}
+            loading={loading.value}
+            error={error.value}
+            searchQuery={searchQuery.value}
+            onSearch={(q) => (searchQuery.value = q)}
+            onEdit={(id) => (editingScriptId.value = id)}
+            onRefresh={loadScripts}
+          />
+        ))}
 
       {activeTab.value === 'install' && <InstallPage onInstalled={loadScripts} />}
 
-      {activeTab.value === 'settings' && (
-        <div>
-          <h2 style={{ fontSize: 18, marginBottom: 16 }}>Settings</h2>
-          <p class="text-muted">
-            Settings will be available in a future update.
+      {activeTab.value === 'settings' && <SettingsTab />}
+    </div>
+  );
+}
+
+function ScriptsList({
+  scripts: list,
+  loading: ld,
+  error: err,
+  searchQuery: sq,
+  onSearch,
+  onEdit,
+  onRefresh,
+}: {
+  scripts: StoredScript[];
+  loading: boolean;
+  error: string;
+  searchQuery: string;
+  onSearch: (q: string) => void;
+  onEdit: (id: string) => void;
+  onRefresh: () => void;
+}) {
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+        <h2 style={{ fontSize: 18, flex: 1 }}>Installed Scripts</h2>
+        <span class="text-muted">
+          {list.length} script{list.length !== 1 ? 's' : ''}
+        </span>
+      </div>
+
+      <div style={{ marginBottom: 16 }}>
+        <input
+          type="text"
+          value={sq}
+          onInput={(e) => onSearch((e.target as HTMLInputElement).value)}
+          placeholder="Search scripts..."
+          style={{
+            width: '100%',
+            padding: '8px 12px',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--color-border)',
+            background: 'var(--color-bg-secondary)',
+            color: 'var(--color-text)',
+            fontSize: 14,
+          }}
+        />
+      </div>
+
+      {ld ? (
+        <p class="text-muted">Loading...</p>
+      ) : err ? (
+        <p style={{ color: 'var(--color-danger)' }}>{err}</p>
+      ) : list.length === 0 ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: 48,
+            color: 'var(--color-text-secondary)',
+          }}
+        >
+          <p>{sq ? 'No scripts match your search.' : 'No scripts installed yet.'}</p>
+          <p style={{ marginTop: 8 }}>
+            Go to the <strong>Install</strong> tab to add one.
           </p>
         </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {list.map((s) => (
+            <div
+              key={s.id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 16px',
+                background: 'var(--color-bg-secondary)',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--color-border)',
+              }}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>
+                  {s.name}
+                  {s.meta.version && (
+                    <span class="text-muted" style={{ marginLeft: 8 }}>
+                      v{s.meta.version}
+                    </span>
+                  )}
+                </div>
+                <div class="text-muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {s.meta.description || 'No description'}
+                </div>
+                <div class="text-muted">
+                  {s.meta.match.length > 0
+                    ? `${s.meta.match.length} match${s.meta.match.length !== 1 ? 'es' : ''}`
+                    : 'No match rules'}{' '}
+                  |{' '}
+                  {s.enabled ? (
+                    <span style={{ color: 'var(--color-success)' }}>Active</span>
+                  ) : (
+                    <span>Disabled</span>
+                  )}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginLeft: 12 }}>
+                <button class="btn btn-secondary" onClick={() => onEdit(s.id)}>
+                  Edit
+                </button>
+                <button
+                  class={`btn ${s.enabled ? 'btn-secondary' : 'btn-primary'}`}
+                  onClick={async () => {
+                    await sendMessage({
+                      type: 'toggle:script',
+                      scriptId: s.id,
+                      enabled: !s.enabled,
+                    });
+                    onRefresh();
+                  }}
+                >
+                  {s.enabled ? 'Disable' : 'Enable'}
+                </button>
+                <button
+                  class="btn btn-danger"
+                  onClick={async () => {
+                    if (!confirm(`Delete "${s.name}"? This cannot be undone.`)) return;
+                    await sendMessage({
+                      type: 'delete:script',
+                      scriptId: s.id,
+                    });
+                    onRefresh();
+                  }}
+                >
+                  Del
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
+    </div>
+  );
+}
+
+function EditorPage({
+  scriptId,
+  scripts: allScripts,
+  onClose,
+}: {
+  scriptId: string;
+  scripts: StoredScript[];
+  onClose: () => void;
+}) {
+  const script = allScripts.find((s) => s.id === scriptId);
+  if (!script) {
+    onClose();
+    return null;
+  }
+
+  const code = signal(script.code);
+  const saveError = signal('');
+  const saveSuccess = signal('');
+  const saving = signal(false);
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+        <h2 style={{ fontSize: 18, flex: 1 }}>Editing: {script.name}</h2>
+        <button class="btn btn-secondary" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          class="btn btn-primary"
+          disabled={saving.value}
+          onClick={async () => {
+            saving.value = true;
+            saveError.value = '';
+            saveSuccess.value = '';
+            const res = await sendMessage({
+              type: 'update:script',
+              scriptId,
+              code: code.value,
+            });
+            if (res.success) {
+              saveSuccess.value = 'Saved!';
+              setTimeout(onClose, 800);
+            } else {
+              saveError.value = res.error || 'Save failed';
+            }
+            saving.value = false;
+          }}
+        >
+          {saving.value ? 'Saving...' : 'Save'}
+        </button>
+      </div>
+
+      {saveError.value && (
+        <p style={{ color: 'var(--color-danger)', marginBottom: 8 }}>{saveError}</p>
+      )}
+      {saveSuccess.value && (
+        <p style={{ color: 'var(--color-success)', marginBottom: 8 }}>{saveSuccess}</p>
+      )}
+
+      <div style={{ marginBottom: 8 }}>
+        <span class="text-muted">
+          Matches:{' '}
+          {script.meta.match.length > 0 ? script.meta.match.join(', ') : 'None'}
+        </span>
+      </div>
+
+      <CodeEditor
+        value={code.value}
+        onChange={(v) => (code.value = v)}
+        style={{ height: 500, overflow: 'auto' }}
+      />
+    </div>
+  );
+}
+
+function SettingsTab() {
+  const importStatus = signal('');
+  const importError = signal('');
+
+  return (
+    <div>
+      <h2 style={{ fontSize: 18, marginBottom: 24 }}>Settings</h2>
+
+      <div
+        style={{
+          padding: 16,
+          background: 'var(--color-bg-secondary)',
+          borderRadius: 'var(--radius-md)',
+          border: '1px solid var(--color-border)',
+          marginBottom: 24,
+        }}
+      >
+        <h3 style={{ fontSize: 15, marginBottom: 12 }}>Export Scripts</h3>
+        <p class="text-muted" style={{ marginBottom: 12 }}>
+          Download all scripts as a JSON file for backup or transfer.
+        </p>
+        <button
+          class="btn btn-primary"
+          onClick={async () => {
+            const res = await sendMessage<string>({ type: 'export:scripts', format: 'json' });
+            if (res.success && res.data) {
+              const blob = new Blob([res.data], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `scriptfox-export-${new Date().toISOString().slice(0, 10)}.json`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }
+          }}
+        >
+          Export All Scripts
+        </button>
+      </div>
+
+      <div
+        style={{
+          padding: 16,
+          background: 'var(--color-bg-secondary)',
+          borderRadius: 'var(--radius-md)',
+          border: '1px solid var(--color-border)',
+        }}
+      >
+        <h3 style={{ fontSize: 15, marginBottom: 12 }}>Import Scripts</h3>
+        <p class="text-muted" style={{ marginBottom: 12 }}>
+          Import scripts from a previously exported JSON file.
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input
+              type="file"
+              accept=".json"
+              onChange={async (e) => {
+                const file = (e.target as HTMLInputElement).files?.[0];
+                if (!file) return;
+                importStatus.value = '';
+                importError.value = '';
+                try {
+                  const text = await file.text();
+                  JSON.parse(text);
+                  const res = await sendMessage<{ imported: number; skipped: number }>({
+                    type: 'import:scripts',
+                    data: text,
+                    strategy: 'merge',
+                  });
+                  if (res.success && res.data) {
+                    importStatus.value = `Imported ${res.data.imported} scripts (${res.data.skipped} skipped).`;
+                  } else {
+                    importError.value = res.error || 'Import failed';
+                  }
+                } catch {
+                  importError.value = 'Invalid JSON file';
+                }
+              }}
+              style={{
+                padding: '8px 12px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--color-border)',
+                background: 'var(--color-bg)',
+                color: 'var(--color-text)',
+                fontSize: 13,
+              }}
+            />
+          </div>
+
+          {importStatus.value && (
+            <p style={{ color: 'var(--color-success)', fontSize: 13 }}>{importStatus}</p>
+          )}
+          {importError.value && (
+            <p style={{ color: 'var(--color-danger)', fontSize: 13 }}>{importError}</p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -238,8 +500,7 @@ function InstallPage({ onInstalled }: { onInstalled: () => void }) {
       >
         <h3 style={{ fontSize: 15, marginBottom: 8 }}>Test Scripts</h3>
         <p class="text-muted" style={{ marginBottom: 12 }}>
-          Quick-install built-in test scripts to verify the extension works correctly.
-          Open the browser console to see test output.
+          Quick-install built-in test scripts.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {getTestScriptList().map((ts) => (
@@ -291,7 +552,7 @@ function InstallPage({ onInstalled }: { onInstalled: () => void }) {
 
       <h3 style={{ fontSize: 15, marginBottom: 12 }}>Manual Install</h3>
       <p class="text-muted" style={{ marginBottom: 12 }}>
-        Paste a userscript source code below (.user.js format), then preview the parsed metadata before installing.
+        Paste a userscript source code below, then preview before installing.
       </p>
 
       <textarea
@@ -356,91 +617,26 @@ function InstallPage({ onInstalled }: { onInstalled: () => void }) {
                 fontSize: 13,
               }}
             >
-              No metadata block found. The script may not work correctly.
+              No metadata block found.
             </div>
           )}
 
           <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
             <tbody>
-              <tr>
-                <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)', whiteSpace: 'nowrap', verticalAlign: 'top' }}>
-                  Name
-                </td>
-                <td style={{ padding: 4 }}>
-                  <strong>{previewData.value.meta.name || '(unnamed)'}</strong>
-                </td>
-              </tr>
-              {previewData.value.meta.version && (
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)' }}>
-                    Version
-                  </td>
-                  <td style={{ padding: 4 }}>{previewData.value.meta.version}</td>
-                </tr>
-              )}
-              {previewData.value.meta.description && (
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)' }}>
-                    Description
-                  </td>
-                  <td style={{ padding: 4 }}>{previewData.value.meta.description}</td>
-                </tr>
-              )}
+              <MetadataRow label="Name" value={previewData.value.meta.name || '(unnamed)'} />
+              {previewData.value.meta.version && <MetadataRow label="Version" value={previewData.value.meta.version} />}
+              {previewData.value.meta.description && <MetadataRow label="Description" value={previewData.value.meta.description} />}
               {previewData.value.meta.match.length > 0 && (
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)', verticalAlign: 'top' }}>
-                    Matches
-                  </td>
-                  <td style={{ padding: 4 }}>
-                    {previewData.value.meta.match.map((m, i) => (
-                      <div key={i} style={{ fontFamily: 'var(--font-mono)', fontSize: 12, wordBreak: 'break-all' }}>
-                        {m}
-                      </div>
-                    ))}
-                  </td>
-                </tr>
+                <MetadataRow label="Matches" value={previewData.value.meta.match.join(', ')} mono />
               )}
               {previewData.value.meta.include.length > 0 && (
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)', verticalAlign: 'top' }}>
-                    Includes
-                  </td>
-                  <td style={{ padding: 4 }}>
-                    {previewData.value.meta.include.map((m, i) => (
-                      <div key={i} style={{ fontFamily: 'var(--font-mono)', fontSize: 12, wordBreak: 'break-all' }}>
-                        {m}
-                      </div>
-                    ))}
-                  </td>
-                </tr>
+                <MetadataRow label="Includes" value={previewData.value.meta.include.join(', ')} mono />
               )}
               {previewData.value.meta.grant.length > 0 && (
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)', verticalAlign: 'top' }}>
-                    Grants
-                  </td>
-                  <td style={{ padding: 4 }}>
-                    {previewData.value.meta.grant.map((g, i) => (
-                      <code key={i} style={{ fontSize: 12, background: 'var(--color-bg)', padding: '1px 4px', borderRadius: 3, marginRight: 4 }}>
-                        {g}
-                      </code>
-                    ))}
-                  </td>
-                </tr>
+                <MetadataRow label="Grants" value={previewData.value.meta.grant.join(', ')} />
               )}
               {previewData.value.meta.connect.length > 0 && (
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)', verticalAlign: 'top' }}>
-                    Connects
-                  </td>
-                  <td style={{ padding: 4 }}>
-                    {previewData.value.meta.connect.map((c, i) => (
-                      <div key={i} style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>
-                        {c}
-                      </div>
-                    ))}
-                  </td>
-                </tr>
+                <MetadataRow label="Connects" value={previewData.value.meta.connect.join(', ')} mono />
               )}
               <tr>
                 <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)' }}>
@@ -489,14 +685,28 @@ function InstallPage({ onInstalled }: { onInstalled: () => void }) {
                 fontSize: 13,
               }}
             >
-              A script with the same name and namespace is already installed ({previewData.value.existingScript.name}
+              A script with the same name and namespace is already installed
+              ({previewData.value.existingScript.name}
               {previewData.value.existingScript.version ? ` v${previewData.value.existingScript.version}` : ''}).
-              Installing will update the existing script.
+              Installing will update it.
             </div>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+function MetadataRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <tr>
+      <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)', whiteSpace: 'nowrap', verticalAlign: 'top' }}>
+        {label}
+      </td>
+      <td style={{ padding: 4, fontFamily: mono ? 'var(--font-mono)' : undefined, fontSize: mono ? 12 : 13, wordBreak: 'break-all' }}>
+        {value}
+      </td>
+    </tr>
   );
 }
 
