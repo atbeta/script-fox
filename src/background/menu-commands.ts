@@ -43,7 +43,7 @@ export async function triggerMenuCommand(
   try {
     await chrome.scripting.executeScript({
       target: { tabId, allFrames: false },
-      world: 'USER_SCRIPT' as any,
+      world: 'MAIN' as any,
       func: (name: string) => {
         document.dispatchEvent(new CustomEvent('__scriptfox_cmd__', { detail: name }));
       },

@@ -30,7 +30,7 @@ export async function ensureFallbackRegistered(): Promise<void> {
       js: ['content/bootstrap.js'],
       matches: ['<all_urls>'],
       runAt: 'document_start',
-      world: 'USER_SCRIPT' as any,
+      world: 'ISOLATED' as any,
       allFrames: true,
     }]);
     fallbackRegistered = true;
