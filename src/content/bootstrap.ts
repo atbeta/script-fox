@@ -137,6 +137,75 @@ function evalScript(code: string, scriptId: string, scriptName: string, isMainWo
           _gmCall('gm:register-menu', { key: name });
         };
 
+        var GM_notification = function(details) {
+          if (!details) return;
+          if (typeof details === 'string') details = { text: details };
+          if (!details.text) return;
+          _gmCall('gm:notification', { text: details.text, title: details.title, image: details.image });
+        };
+
+        var GM_openInTab = function(url, options) {
+          if (!url) return;
+          if (typeof url !== 'string') { options = url; url = options && options.url; }
+          if (!url) return;
+          _gmCall('gm:open-tab', { url: url, active: !(options && options.active === false) });
+        };
+
+        var GM_setClipboard = function(text, type) {
+          if (text == null) return;
+          type = type || 'text';
+          if (type === 'text' && navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(String(text)).catch(function(){});
+          }
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = String(text);
+            ta.style.position = 'fixed'; ta.style.left = '-9999px';
+            document.body.appendChild(ta); ta.select();
+            var ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (!ok) console.error('[ScriptFox] GM_setClipboard: copy failed');
+          } catch(e) { console.error('[ScriptFox] GM_setClipboard:', e); }
+        };
+
+        var GM_download = function(details) {
+          if (!details) return;
+          if (typeof details === 'string') details = { url: details };
+          if (!details.url) return;
+          _gmCall('gm:download', { url: details.url, name: details.name });
+        };
+
+        var GM_getResourceText = function(name) {
+          if (!name) return Promise.reject(new Error('Missing resource name'));
+          return _gmCall('gm:resource', { name: name }).then(function(resp) {
+            if (!resp || !resp.success) throw new Error(resp && resp.error || 'Resource not found');
+            return resp.responseText || '';
+          });
+        };
+
+        var GM_addElement = function(parent, tag, attrs) {
+          if (!parent || !tag) return null;
+          var el;
+          if (typeof tag === 'string') { el = document.createElement(tag); }
+          else { el = tag; }
+          if (attrs) {
+            for (var k in attrs) {
+              if (!attrs.hasOwnProperty(k)) continue;
+              if (k === 'style' && typeof attrs[k] === 'object') {
+                for (var sk in attrs[k]) { try { el.style[sk] = attrs[k][sk]; } catch(_) {} }
+              } else if (k.indexOf('on') === 0) {
+                el.addEventListener(k.slice(2).toLowerCase(), attrs[k]);
+              } else {
+                el.setAttribute(k, attrs[k]);
+              }
+            }
+          }
+          if (typeof parent === 'string') parent = document.querySelector(parent);
+          if (!parent) { console.error('[ScriptFox] GM_addElement: parent not found'); return el; }
+          parent.appendChild(el);
+          return el;
+        };
+
         window.addEventListener('message', function(e) {
           if (e.source !== window) return;
           if (e.data && e.data.ns === '__sf_cmd__') {

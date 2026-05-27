@@ -106,7 +106,39 @@ export type BackgroundMessage =
   | { type: 'trigger:menu-command'; tabId: number; commandName: string }
   | GMValueRequest
   | GMXhrRequest
-  | GMMenuRequest;
+  | GMMenuRequest
+  | GMNotificationRequest
+  | GMOpenTabRequest
+  | GMResourceRequest
+  | GMDownloadRequest;
+
+export interface GMNotificationRequest {
+  type: 'gm:notification';
+  scriptId: string;
+  text: string;
+  title?: string;
+  image?: string;
+}
+
+export interface GMOpenTabRequest {
+  type: 'gm:open-tab';
+  scriptId: string;
+  url: string;
+  active?: boolean;
+}
+
+export interface GMResourceRequest {
+  type: 'gm:resource';
+  scriptId: string;
+  name: string;
+}
+
+export interface GMDownloadRequest {
+  type: 'gm:download';
+  scriptId: string;
+  url: string;
+  name?: string;
+}
 
 export type BackgroundResponse<T = unknown> = {
   success: boolean;

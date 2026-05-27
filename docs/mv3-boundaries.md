@@ -40,17 +40,21 @@ This document tracks known limitations and capabilities of the ScriptFox MV3 run
 | `GM_listValues` | Implemented | Tested |
 | `GM_addStyle` | Implemented | Direct page DOM injection |
 | `GM_xmlhttpRequest` | Implemented | GET/POST with connect enforcement; headers not fully tested |
-| `GM_registerMenuCommand` | Stub | Registered via messaging; context menu UI not yet visible |
+| `GM_registerMenuCommand` | Basic | Registered via messaging; context menu UI not yet visible |
+| `GM_notification` | Implemented | chrome.notifications.create, basic type |
+| `GM_openInTab` | Implemented | chrome.tabs.create |
+| `GM_setClipboard` | Implemented | navigator.clipboard + execCommand fallback |
+| `GM_download` | Implemented | chrome.downloads.download, saveAs:false |
+| `GM_getResourceText` | Implemented | Fetches @resource URLs, http/https only |
+| `GM_addElement` | Implemented | Pure DOM manipulation with attribute/event support |
 
 ### Not Yet Implemented
 
-- `GM_notification`
-- `GM_openInTab`
-- `GM_setClipboard`
-- `GM_getResourceText`
-- `GM_getResourceURL`
 - `GM_info`
 - `GM_log`
+- `GM_getResourceURL`
+- `GM_cookie`
+- `GM_webRequest`
 
 ## Unit Test Coverage (Phase 0)
 

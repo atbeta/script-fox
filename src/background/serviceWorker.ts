@@ -167,6 +167,55 @@ async function handleMessage(
         return { success: true };
       }
 
+      case 'gm:notification': {
+        try {
+          chrome.notifications.create({
+            type: 'basic',
+            iconUrl: 'icons/icon-128.png',
+            title: message.title || 'ScriptFox',
+            message: message.text || '',
+            ...(message.image ? { iconUrl: message.image } : {}),
+          });
+        } catch (e) { console.error('[ScriptFox] GM_notification error:', e); }
+        return { success: true };
+      }
+
+      case 'gm:open-tab': {
+        if (!message.url) return { success: false, error: 'Missing URL' };
+        await chrome.tabs.create({ url: message.url, active: message.active !== false });
+        return { success: true };
+      }
+
+      case 'gm:resource': {
+        if (!message.name) return { success: false, error: 'Missing resource name' };
+        const allScripts = await loadAllScripts();
+        const found = allScripts.find((s) => s.id === message.scriptId);
+        if (!found) return { success: false, error: 'Script not found' };
+        const resourceUrl = found.meta.resource[message.name];
+        if (!resourceUrl) return { success: false, error: `Resource "${message.name}" not found` };
+        if (!resourceUrl.startsWith('http://') && !resourceUrl.startsWith('https://')) {
+          return { success: false, error: 'Resource URL must be http/https' };
+        }
+        try {
+          const resp = await fetch(resourceUrl);
+          if (!resp.ok) return { success: false, error: `HTTP ${resp.status}` };
+          const text = await resp.text();
+          return { success: true, responseText: text };
+        } catch (e) {
+          return { success: false, error: (e as Error).message };
+        }
+      }
+
+      case 'gm:download': {
+        if (!message.url) return { success: false, error: 'Missing URL' };
+        try {
+          await chrome.downloads.download({ url: message.url, filename: message.name || undefined, saveAs: false });
+          return { success: true };
+        } catch (e) {
+          return { success: false, error: (e as Error).message };
+        }
+      }
+
       case 'get:menu-commands': {
         const commands = getMenuCommands(message.tabId);
         return { success: true, data: commands };

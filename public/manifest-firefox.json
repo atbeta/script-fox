@@ -35,7 +35,9 @@
     "userScripts",
     "alarms",
     "tabs",
-    "contextMenus"
+    "contextMenus",
+    "notifications",
+    "downloads"
   ],
   "host_permissions": [
     "<all_urls>"

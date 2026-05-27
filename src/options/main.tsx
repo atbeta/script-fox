@@ -115,9 +115,22 @@ function ScriptsPage({ scripts: list, loading: ld, error: err, searchQuery: sq, 
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2" stroke-linecap="round" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
           <input type="text" value={sq} onInput={(e) => onSearch((e.target as HTMLInputElement).value)} placeholder="Search scripts..." style={{ width: '100%', padding: '8px 12px 8px 34px', fontSize: 13 }} />
         </div>
-        {(['all', 'enabled', 'disabled'] as const).map(f => (
-          <button key={f} class={fs === f ? 'btn-primary' : 'btn-secondary'} style={{ fontSize: 12, padding: '6px 14px', textTransform: 'capitalize', borderRadius: 'var(--radius-sm)' }} onClick={() => onFilter(f)}>{f}</button>
-        ))}
+        <div style={{ display: 'flex', borderRadius: 'var(--radius-sm)', overflow: 'hidden', border: '1px solid var(--color-border-subtle)', background: 'var(--color-surface-2)' }}>
+          {(['all', 'enabled', 'disabled'] as const).map((f, i) => (
+            <button key={f}
+              onClick={() => onFilter(f)}
+              style={{
+                padding: '7px 16px', fontSize: 12, border: 'none', cursor: 'pointer',
+                fontFamily: 'var(--font-sans)', fontWeight: 500,
+                background: fs === f ? 'var(--color-accent)' : 'transparent',
+                color: fs === f ? '#fff' : 'var(--color-text-secondary)',
+                transition: 'all var(--duration-fast) var(--ease-out)',
+                borderRight: i < 2 ? '1px solid var(--color-border-subtle)' : 'none',
+                textTransform: 'capitalize',
+              }}
+            >{f}</button>
+          ))}
+        </div>
       </div>
       {ld ? <div style={{ textAlign: 'center', padding: 60, color: 'var(--color-text-muted)' }}>Loading...</div>
       : err ? <div style={{ padding: 14, background: 'var(--color-danger-bg)', borderRadius: 'var(--radius-sm)', color: 'var(--color-danger)', fontSize: 13 }}>{err}</div>
