@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "lint": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "release": "npm run build && cd dist && zip -r ../scriptfox-release.zip ."
   },
   "dependencies": {
     "@codemirror/commands": "^6.10.3",

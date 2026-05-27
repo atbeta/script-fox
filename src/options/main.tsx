@@ -89,6 +89,7 @@ function Dashboard() {
             onSearch={(q) => (searchQuery.value = q)}
             onEdit={(id) => (editingScriptId.value = id)}
             onRefresh={loadScripts}
+            onGoToInstall={() => (activeTab.value = 'install')}
           />
         ))}
 
@@ -107,6 +108,7 @@ function ScriptsList({
   onSearch,
   onEdit,
   onRefresh,
+  onGoToInstall,
 }: {
   scripts: StoredScript[];
   loading: boolean;
@@ -115,6 +117,7 @@ function ScriptsList({
   onSearch: (q: string) => void;
   onEdit: (id: string) => void;
   onRefresh: () => void;
+  onGoToInstall: () => void;
 }) {
   return (
     <div>
@@ -155,10 +158,44 @@ function ScriptsList({
             color: 'var(--color-text-secondary)',
           }}
         >
-          <p>{sq ? 'No scripts match your search.' : 'No scripts installed yet.'}</p>
-          <p style={{ marginTop: 8 }}>
-            Go to the <strong>Install</strong> tab to add one.
-          </p>
+          {sq ? (
+            <p>No scripts match your search.</p>
+          ) : (
+            <div>
+              <h2 style={{ fontSize: 20, color: 'var(--color-text)', marginBottom: 16 }}>Welcome to ScriptFox</h2>
+              <p style={{ marginBottom: 8 }}>Your modern userscript manager for Chrome & Edge.</p>
+
+              <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+                maxWidth: 480,
+                margin: '24px auto',
+                textAlign: 'left',
+              }}>
+                <div style={{ padding: 16, background: 'var(--color-bg)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
+                  <h4 style={{ fontSize: 14, marginBottom: 4 }}>1. Install a script</h4>
+                  <p class="text-muted">Go to the <strong>Install</strong> tab, paste a userscript from Greasy Fork or other sources, preview the permissions, and install it.</p>
+                </div>
+                <div style={{ padding: 16, background: 'var(--color-bg)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
+                  <h4 style={{ fontSize: 14, marginBottom: 4 }}>2. Visit a matching website</h4>
+                  <p class="text-muted">Open any website that matches the script's <code>@match</code> rules. The script will run automatically.</p>
+                </div>
+                <div style={{ padding: 16, background: 'var(--color-bg)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
+                  <h4 style={{ fontSize: 14, marginBottom: 4 }}>3. Manage from the popup</h4>
+                  <p class="text-muted">Click the ScriptFox icon in the toolbar to see which scripts are active on the current page and toggle them on or off.</p>
+                </div>
+              </div>
+
+              <button
+                class="btn btn-primary"
+                onClick={onGoToInstall}
+                style={{ marginTop: 8 }}
+              >
+                Install Your First Script
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
