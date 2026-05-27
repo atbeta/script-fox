@@ -6,6 +6,7 @@ import { exportScriptsAsJSON, importScriptsFromJSON } from './io';
 import { getRuntimeApi } from '../shared/browser-api';
 import { listenMessages } from '../shared/messaging';
 import { registerMenuCommand, getMenuCommands, triggerMenuCommand, clearMenuCommands } from './menu-commands';
+import { setupContextMenu } from './context-menu';
 import type { BackgroundMessage, BackgroundResponse, RuntimeScript } from '../shared/types';
 
 const runtime = getRuntimeApi();
@@ -24,6 +25,7 @@ runtime.onStartup.addListener(() => {
 
 restoreAllScripts();
 setupUpdateChecker();
+setupContextMenu();
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   clearMenuCommands(tabId);

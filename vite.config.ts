@@ -17,11 +17,13 @@ export default defineConfig({
         options: resolve(__dirname, 'src/options/index.html'),
         'content/bootstrap': resolve(__dirname, 'src/content/bootstrap.ts'),
         'content/relay': resolve(__dirname, 'src/content/relay.ts'),
+        'content/greasyfork': resolve(__dirname, 'src/content/greasyfork.ts'),
       },
       output: {
         entryFileNames: (chunkInfo) => {
           if (chunkInfo.name === 'content/bootstrap') return 'content/bootstrap.js';
           if (chunkInfo.name === 'content/relay') return 'content/relay.js';
+          if (chunkInfo.name === 'content/greasyfork') return 'content/greasyfork.js';
           return '[name]/[name].js';
         },
         chunkFileNames: 'chunks/[name].[hash].js',

@@ -28,9 +28,17 @@
     "scripting",
     "userScripts",
     "alarms",
-    "tabs"
+    "tabs",
+    "contextMenus"
   ],
   "host_permissions": [
     "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["*://greasyfork.org/*", "*://openuserjs.org/*"],
+      "js": ["content/greasyfork.js"],
+      "run_at": "document_idle"
+    }
   ]
 }
