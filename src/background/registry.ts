@@ -43,6 +43,16 @@ export async function ensureFallbackRegistered(): Promise<void> {
   }
 }
 
+async function unregisterFallback(): Promise<void> {
+  try {
+    await chrome.scripting.unregisterContentScripts({ ids: ['scriptfox-bootstrap'] });
+    fallbackRegistered = false;
+    console.log('[ScriptFox] Bootstrap content script unregistered (userScripts available)');
+  } catch {
+    // Not registered — that's fine
+  }
+}
+
 export async function registerScript(code: string): Promise<StoredScript> {
   const meta = parseMetadata(code);
   const id = generateId();
@@ -88,7 +98,11 @@ export async function toggleScript(scriptId: string, enabled: boolean): Promise<
 
 export async function restoreAllScripts(): Promise<void> {
   const userScripts = getUserScriptsApi();
-  if (!userScripts) {
+  if (userScripts) {
+    console.log('[ScriptFox] Using chrome.userScripts API');
+    await unregisterFallback();
+  } else {
+    console.log('[ScriptFox] userScripts unavailable — using scripting fallback');
     await ensureFallbackRegistered();
   }
   const scripts = await loadAllScripts();
