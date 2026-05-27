@@ -1,13 +1,15 @@
 import { loadAllScripts } from '../shared/storage';
 import { registerScript } from './registry';
 import { parseMetadata } from '../runtime/metadata';
+import { getAlarmsApi } from '../shared/browser-api';
 
 const ALARM_NAME = 'scriptfox-update-check';
 const CHECK_INTERVAL = 60;
 
 export async function setupUpdateChecker(): Promise<void> {
-  chrome.alarms.create(ALARM_NAME, { periodInMinutes: CHECK_INTERVAL });
-  chrome.alarms.onAlarm.addListener((alarm) => {
+  const alarms = getAlarmsApi();
+  alarms.create(ALARM_NAME, { periodInMinutes: CHECK_INTERVAL });
+  alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === ALARM_NAME) {
       checkAllUpdates();
     }

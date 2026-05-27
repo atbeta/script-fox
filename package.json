@@ -6,11 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:firefox": "tsc -b && vite build --config vite.config.firefox.ts",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "release": "npm run build && cd dist && zip -r ../scriptfox-release.zip ."
+    "release": "npm run build && cd dist && zip -r ../scriptfox-release.zip .",
+    "release:firefox": "npm run build:firefox && cd dist-firefox && zip -r ../scriptfox-firefox-release.zip ."
   },
   "dependencies": {
     "@codemirror/commands": "^6.10.3",

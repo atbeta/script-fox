@@ -1,26 +1,22 @@
+import { sendRuntimeMessage, addRuntimeListener } from './browser-api';
 import type { BackgroundMessage, BackgroundResponse } from './types';
 
 export async function sendMessage<T = unknown>(
   message: BackgroundMessage
 ): Promise<BackgroundResponse<T>> {
-  return new Promise((resolve) => {
-    chrome.runtime.sendMessage(message, (response: BackgroundResponse<T>) => {
-      if (chrome.runtime.lastError) {
-        resolve({ success: false, error: chrome.runtime.lastError.message });
-        return;
-      }
-      resolve(response);
-    });
-  });
+  try {
+    const response = await sendRuntimeMessage<BackgroundResponse<T>>(message);
+    if (response && response.error) {
+      return { success: false, error: response.error };
+    }
+    return response || { success: false, error: 'No response' };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
 }
 
 export function listenMessages(
-  handler: (
-    message: BackgroundMessage,
-    sender: chrome.runtime.MessageSender,
-    sendResponse: (response: BackgroundResponse) => void
-  ) => boolean | undefined
+  handler: (message: BackgroundMessage, sender: chrome.runtime.MessageSender) => Promise<BackgroundResponse> | BackgroundResponse
 ): () => void {
-  chrome.runtime.onMessage.addListener(handler as any);
-  return () => chrome.runtime.onMessage.removeListener(handler as any);
+  return addRuntimeListener(handler);
 }

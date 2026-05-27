@@ -10,6 +10,7 @@ import {
 } from '../shared/storage';
 import { parseMetadata } from '../runtime/metadata';
 import { generateId } from '../shared/id';
+import { getUserScriptsApi } from '../shared/browser-api';
 
 export async function registerScript(code: string): Promise<StoredScript> {
   const meta = parseMetadata(code);
@@ -68,8 +69,9 @@ export async function restoreAllScripts(): Promise<void> {
 }
 
 async function registerUserScript(script: StoredScript): Promise<void> {
-  if (!('userScripts' in chrome)) {
-    console.error('[ScriptFox] chrome.userScripts API not available. MV3 userScripts is required.');
+  const userScripts = getUserScriptsApi();
+  if (!userScripts) {
+    console.error('[ScriptFox] userScripts API not available. MV3 userScripts is required.');
     return;
   }
 
@@ -80,17 +82,17 @@ async function registerUserScript(script: StoredScript): Promise<void> {
   }
 
   try {
-    const existing = await chrome.userScripts.getScripts({
+    const existing = await userScripts.getScripts({
       ids: [script.id],
     });
 
     if (existing.length > 0) {
-      await chrome.userScripts.unregister({ ids: [script.id] });
+      await userScripts.unregister({ ids: [script.id] });
     }
 
     const world = determineWorld(script.meta.grant);
 
-    await chrome.userScripts.register([
+    await userScripts.register([
       {
         id: script.id,
         matches,
@@ -111,10 +113,11 @@ async function registerUserScript(script: StoredScript): Promise<void> {
 }
 
 async function unregisterUserScript(scriptId: string): Promise<void> {
-  if (!('userScripts' in chrome)) return;
+  const userScripts = getUserScriptsApi();
+  if (!userScripts) return;
 
   try {
-    await chrome.userScripts.unregister({ ids: [scriptId] });
+    await userScripts.unregister({ ids: [scriptId] });
     console.log(`[ScriptFox] Unregistered: ${scriptId}`);
   } catch (e) {
     console.error(`[ScriptFox] Failed to unregister ${scriptId}:`, e);
@@ -158,7 +161,7 @@ function buildMatchPatterns(meta: StoredScript['meta']): string[] {
   return [...new Set(patterns)];
 }
 
-function convertRunAt(runAt: ScriptMeta['runAt']): chrome.userScripts.RunAt {
+function convertRunAt(runAt: ScriptMeta['runAt']): 'document_start' | 'document_end' | 'document_idle' {
   switch (runAt) {
     case 'document-start': return 'document_start';
     case 'document-end': return 'document_end';

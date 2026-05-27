@@ -3,15 +3,19 @@ import { loadAllScripts, getGMValues, setGMValue, deleteGMValue, listGMKeys } fr
 import { matchScripts } from '../runtime/matcher';
 import { setupUpdateChecker } from './update-checker';
 import { exportScriptsAsJSON, importScriptsFromJSON } from './io';
+import { getRuntimeApi } from '../shared/browser-api';
+import { listenMessages } from '../shared/messaging';
 import type { BackgroundMessage, BackgroundResponse, RuntimeScript } from '../shared/types';
 
-chrome.runtime.onInstalled.addListener(() => {
+const runtime = getRuntimeApi();
+
+runtime.onInstalled.addListener(() => {
   console.log('[ScriptFox] Extension installed/updated');
   restoreAllScripts();
   setupUpdateChecker();
 });
 
-chrome.runtime.onStartup.addListener(() => {
+runtime.onStartup.addListener(() => {
   console.log('[ScriptFox] Browser startup - restoring scripts');
   restoreAllScripts();
   setupUpdateChecker();
@@ -20,14 +24,9 @@ chrome.runtime.onStartup.addListener(() => {
 restoreAllScripts();
 setupUpdateChecker();
 
-chrome.runtime.onMessage.addListener(
-  (
-    message: BackgroundMessage,
-    _sender: chrome.runtime.MessageSender,
-    sendResponse: (response: BackgroundResponse) => void
-  ): boolean => {
-    handleMessage(message).then(sendResponse);
-    return true;
+listenMessages(
+  (message, _sender): Promise<BackgroundResponse> => {
+    return handleMessage(message as BackgroundMessage);
   }
 );
 
