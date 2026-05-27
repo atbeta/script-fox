@@ -317,6 +317,60 @@ function SettingsPage() {
               loadScripts();
             }}>Clear All Scripts</button>
         </div>
+
+        <div style={{ padding: '16px 0' }}>
+          <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>Cloud Backup (GitHub Gist)</h3>
+          <p class="text-muted" style={{ marginBottom: 12 }}>Backup to or restore from a GitHub Gist. No account needed.</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <input type="text" placeholder="GitHub personal access token" id="sf-gist-token"
+              style={{ fontSize: 12, padding: '8px 12px', width: '100%' }}
+            />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button class="btn btn-primary" style={{ fontSize: 12, padding: '6px 14px' }} onClick={async () => {
+                const token = (document.getElementById('sf-gist-token') as HTMLInputElement)?.value;
+                if (!token) return;
+                const res = await sendMessage<string>({ type: 'export:scripts', format: 'json' });
+                if (!res.success || !res.data) return;
+                try {
+                  const resp = await fetch('https://api.github.com/gists', {
+                    method: 'POST', headers: { Authorization: `token ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      description: 'ScriptFox backup ' + new Date().toISOString().slice(0, 10),
+                      public: false,
+                      files: { 'scriptfox-backup.json': { content: res.data } },
+                    }),
+                  });
+                  const json = await resp.json();
+                  if (json.id) {
+                    (document.getElementById('sf-gist-id') as HTMLInputElement).value = json.id;
+                    alert('Backup saved! Gist ID: ' + json.id);
+                  } else {
+                    alert('Gist creation failed: ' + JSON.stringify(json));
+                  }
+                } catch (e) { alert('Gist error: ' + (e as Error).message); }
+              }}>Backup</button>
+              <input type="text" placeholder="Gist ID to restore" id="sf-gist-id"
+                style={{ flex: 1, fontSize: 12, padding: '8px 12px' }}
+              />
+              <button class="btn btn-secondary" style={{ fontSize: 12, padding: '6px 14px' }} onClick={async () => {
+                const gistId = (document.getElementById('sf-gist-id') as HTMLInputElement)?.value;
+                const token = (document.getElementById('sf-gist-token') as HTMLInputElement)?.value;
+                if (!gistId || !token) return;
+                try {
+                  const resp = await fetch(`https://api.github.com/gists/${gistId}`, {
+                    headers: token ? { Authorization: `token ${token}` } : {},
+                  });
+                  const json = await resp.json();
+                  const file = json.files?.['scriptfox-backup.json'];
+                  if (!file?.content) { alert('Gist not found or no backup file'); return; }
+                  const importRes = await sendMessage<{ imported: number; skipped: number }>({ type: 'import:scripts', data: file.content, strategy: 'merge' });
+                  if (importRes.success) alert(`Restored ${importRes.data?.imported || 0} scripts`);
+                  else alert('Import failed: ' + importRes.error);
+                } catch (e) { alert('Gist error: ' + (e as Error).message); }
+              }}>Restore</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

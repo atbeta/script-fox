@@ -71,7 +71,6 @@ async function handleMessage(
         const allScripts = await loadAllScripts();
         const matched = matchScripts(message.url, allScripts);
         const result: RuntimeScript[] = matched
-          .filter((s) => s.enabled)
           .map((s) => ({
             id: s.id,
             name: s.name,
