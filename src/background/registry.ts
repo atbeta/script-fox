@@ -97,10 +97,11 @@ export async function toggleScript(scriptId: string, enabled: boolean): Promise<
 }
 
 export async function restoreAllScripts(): Promise<void> {
+  await unregisterFallback();
+
   const userScripts = getUserScriptsApi();
   if (userScripts) {
     console.log('[ScriptFox] Using chrome.userScripts API');
-    await unregisterFallback();
   } else {
     console.log('[ScriptFox] userScripts unavailable — using scripting fallback');
     await ensureFallbackRegistered();
