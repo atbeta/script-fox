@@ -17,9 +17,7 @@ const route = signal<'scripts' | 'discover' | 'install' | 'settings'>('scripts')
 const editingScriptId = signal<string | null>(null);
 const searchQuery = signal('');
 const filterStatus = signal<'all' | 'enabled' | 'disabled'>('all');
-
-/* ── Delete dialog state ── */
-const deleteTarget = useSignal<StoredScript | null>(null);
+const deleteTarget = signal<StoredScript | null>(null);
 
 const filteredScripts = computed(() => {
   const q = searchQuery.value.toLowerCase();
