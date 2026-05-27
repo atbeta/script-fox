@@ -6,14 +6,30 @@
   --color-accent: #f472b6;
 
   /* Neutrals — Light */
-  --color-bg: #f8fafc;
-  --color-bg-elevated: #ffffff;
-  --color-bg-subtle: #f1f5f9;
-  --color-border: #e2e8f0;
-  --color-border-light: #f1f5f9;
+  --color-surface-1: #f8fafc;
+  --color-surface-2: #ffffff;
+  --color-surface-3: #f1f5f9;
+  --color-border-subtle: #e2e8f0;
+  --color-border-strong: #cbd5e1;
   --color-text: #0f172a;
-  --color-text-secondary: #64748b;
+  --color-text-secondary: #475569;
   --color-text-muted: #94a3b8;
+
+  /* Accent */
+  --color-accent: #6366f1;
+  --color-accent-light: #818cf8;
+  --color-accent-dark: #4f46e5;
+  --color-accent-muted: rgba(99, 102, 241, 0.08);
+
+  /* --- Legacy aliases --- */
+  --color-primary: var(--color-accent);
+  --color-primary-light: var(--color-accent-light);
+  --color-primary-dark: var(--color-accent-dark);
+  --color-bg: var(--color-surface-1);
+  --color-bg-elevated: var(--color-surface-2);
+  --color-bg-subtle: var(--color-surface-3);
+  --color-border: var(--color-border-subtle);
+  --color-border-light: var(--color-border-subtle);
 
   /* Semantic */
   --color-success: #10b981;
@@ -68,14 +84,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #0b1120;
-    --color-bg-elevated: #111827;
-    --color-bg-subtle: #1e293b;
-    --color-border: #1e293b;
-    --color-border-light: #1e293b;
+    --color-surface-1: #090e1a;
+    --color-surface-2: #111827;
+    --color-surface-3: #1e293b;
+    --color-border-subtle: #1e293b;
+    --color-border-strong: #334155;
     --color-text: #f1f5f9;
     --color-text-secondary: #94a3b8;
     --color-text-muted: #64748b;
+    --color-accent-muted: rgba(129, 140, 248, 0.1);
 
     --color-success-bg: rgba(16, 185, 129, 0.1);
     --color-warning-bg: rgba(245, 158, 11, 0.1);
