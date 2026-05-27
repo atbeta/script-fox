@@ -2,11 +2,19 @@ import { signal, effect } from '@preact/signals';
 import { sendMessage } from '../shared/messaging';
 import type { RuntimeScript } from '../shared/types';
 
+interface MenuCommand {
+  scriptId: string;
+  scriptName: string;
+  commandName: string;
+}
+
 const scripts = signal<RuntimeScript[]>([]);
+const menuCommands = signal<MenuCommand[]>([]);
 const error = signal('');
 const loading = signal(true);
+let currentTabId: number | undefined;
 
-async function loadTabScripts() {
+async function loadTabData() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id || !tab?.url) {
@@ -14,15 +22,22 @@ async function loadTabScripts() {
       loading.value = false;
       return;
     }
-    const res = await sendMessage<RuntimeScript[]>({
-      type: 'get:tab-scripts',
-      tabId: tab.id,
-      url: tab.url,
-    });
-    if (res.success && res.data) {
-      scripts.value = res.data;
-    } else {
-      error.value = res.error || 'Failed to load scripts';
+
+    currentTabId = tab.id;
+
+    const [scriptsRes, commandsRes] = await Promise.all([
+      sendMessage<RuntimeScript[]>({ type: 'get:tab-scripts', tabId: tab.id, url: tab.url }),
+      sendMessage<MenuCommand[]>({ type: 'get:menu-commands', tabId: tab.id }),
+    ]);
+
+    if (scriptsRes.success && scriptsRes.data) {
+      scripts.value = scriptsRes.data;
+    }
+    if (commandsRes.success && commandsRes.data) {
+      menuCommands.value = commandsRes.data;
+    }
+    if (!scriptsRes.success && !commandsRes.success) {
+      error.value = scriptsRes.error || 'Failed to load';
     }
   } catch (e) {
     error.value = (e as Error).message;
@@ -33,11 +48,17 @@ async function loadTabScripts() {
 
 async function toggleScript(scriptId: string, enabled: boolean) {
   await sendMessage({ type: 'toggle:script', scriptId, enabled });
-  loadTabScripts();
+  loadTabData();
+}
+
+async function triggerCommand(commandName: string) {
+  if (!currentTabId) return;
+  await sendMessage({ type: 'trigger:menu-command', tabId: currentTabId, commandName });
+  window.close();
 }
 
 effect(() => {
-  loadTabScripts();
+  loadTabData();
 });
 
 export function Popup() {
@@ -64,40 +85,65 @@ export function Popup() {
         <p class="text-muted">Loading...</p>
       ) : error.value ? (
         <p style={{ color: 'var(--color-danger)' }}>{error}</p>
-      ) : scripts.value.length === 0 ? (
+      ) : scripts.value.length === 0 && menuCommands.value.length === 0 ? (
         <p class="text-muted">No scripts active on this page</p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {scripts.value.map((s) => (
-            <div
-              key={s.id}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '8px 12px',
-                background: 'var(--color-bg-secondary)',
-                borderRadius: 'var(--radius-sm)',
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 13 }}>{s.name}</div>
-                {s.meta.version && (
-                  <span class="text-muted">v{s.meta.version}</span>
-                )}
-              </div>
-              <label style={{ cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={s.enabled}
-                  onChange={(e) =>
-                    toggleScript(s.id, (e.target as HTMLInputElement).checked)
-                  }
-                />
-              </label>
+        <>
+          {scripts.value.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: menuCommands.value.length > 0 ? 8 : 0 }}>
+              {scripts.value.map((s) => (
+                <div
+                  key={s.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '8px 12px',
+                    background: 'var(--color-bg-secondary)',
+                    borderRadius: 'var(--radius-sm)',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>{s.name}</div>
+                    {s.meta.version && (
+                      <span class="text-muted">v{s.meta.version}</span>
+                    )}
+                  </div>
+                  <label style={{ cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={s.enabled}
+                      onChange={(e) =>
+                        toggleScript(s.id, (e.target as HTMLInputElement).checked)
+                      }
+                    />
+                  </label>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+
+          {menuCommands.value.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 2 }}>
+                Menu Commands
+              </div>
+              {menuCommands.value.map((cmd, i) => (
+                <button
+                  key={`${cmd.scriptId}-${i}`}
+                  class="btn btn-secondary"
+                  style={{ justifyContent: 'flex-start', fontSize: 13, padding: '6px 10px' }}
+                  onClick={() => triggerCommand(cmd.commandName)}
+                >
+                  {cmd.commandName}
+                  <span class="text-muted" style={{ marginLeft: 'auto', fontSize: 11 }}>
+                    {cmd.scriptName}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <hr

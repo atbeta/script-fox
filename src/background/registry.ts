@@ -10,7 +10,35 @@ import {
 } from '../shared/storage';
 import { parseMetadata } from '../runtime/metadata';
 import { generateId } from '../shared/id';
-import { getUserScriptsApi } from '../shared/browser-api';
+import { getUserScriptsApi, getRuntimeApi } from '../shared/browser-api';
+
+let fallbackRegistered = false;
+
+export async function ensureFallbackRegistered(): Promise<void> {
+  if (fallbackRegistered) return;
+  try {
+    const runtime = getRuntimeApi();
+    const scripts = await chrome.scripting.getRegisteredContentScripts();
+    const already = scripts?.some((s) => s.id === 'scriptfox-bootstrap');
+    if (already) {
+      fallbackRegistered = true;
+      return;
+    }
+
+    await chrome.scripting.registerContentScripts([{
+      id: 'scriptfox-bootstrap',
+      js: ['content/bootstrap.js'],
+      matches: ['<all_urls>'],
+      runAt: 'document_start',
+      world: 'USER_SCRIPT' as any,
+      allFrames: true,
+    }]);
+    fallbackRegistered = true;
+    console.log('[ScriptFox] Bootstrap content script registered (scripting fallback)');
+  } catch (e) {
+    console.error('[ScriptFox] Failed to register bootstrap content script:', e);
+  }
+}
 
 export async function registerScript(code: string): Promise<StoredScript> {
   const meta = parseMetadata(code);
@@ -56,6 +84,10 @@ export async function toggleScript(scriptId: string, enabled: boolean): Promise<
 }
 
 export async function restoreAllScripts(): Promise<void> {
+  const userScripts = getUserScriptsApi();
+  if (!userScripts) {
+    await ensureFallbackRegistered();
+  }
   const scripts = await loadAllScripts();
   for (const script of scripts) {
     if (script.enabled) {
@@ -70,8 +102,10 @@ export async function restoreAllScripts(): Promise<void> {
 
 async function registerUserScript(script: StoredScript): Promise<void> {
   const userScripts = getUserScriptsApi();
+
   if (!userScripts) {
-    console.error('[ScriptFox] userScripts API not available. MV3 userScripts is required.');
+    console.log(`[ScriptFox] userScripts API unavailable — using scripting fallback for "${script.name}"`);
+    await ensureFallbackRegistered();
     return;
   }
 
@@ -267,9 +301,19 @@ var GM_xmlhttpRequest = function(details) {
 };
 
 var GM_registerMenuCommand = function(name, callback) {
+  if (!window.__sf_cmds) window.__sf_cmds = {};
+  window.__sf_cmds[name] = callback;
   _gmMsg('gm:register-menu', { key: name, value: name }).then(function() {
     console.log('[ScriptFox] Menu command registered: ' + name);
   });
 };
+
+document.addEventListener('__scriptfox_cmd__', function(e) {
+  if (!e.detail) return;
+  var cb = window.__sf_cmds && window.__sf_cmds[e.detail];
+  if (typeof cb === 'function') {
+    try { cb(); } catch (err) { console.error('[ScriptFox] Menu command error:', err); }
+  }
+});
 `;
 }

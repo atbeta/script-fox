@@ -5,6 +5,7 @@ import { setupUpdateChecker } from './update-checker';
 import { exportScriptsAsJSON, importScriptsFromJSON } from './io';
 import { getRuntimeApi } from '../shared/browser-api';
 import { listenMessages } from '../shared/messaging';
+import { registerMenuCommand, getMenuCommands, triggerMenuCommand } from './menu-commands';
 import type { BackgroundMessage, BackgroundResponse, RuntimeScript } from '../shared/types';
 
 const runtime = getRuntimeApi();
@@ -25,13 +26,14 @@ restoreAllScripts();
 setupUpdateChecker();
 
 listenMessages(
-  (message, _sender): Promise<BackgroundResponse> => {
-    return handleMessage(message as BackgroundMessage);
+  (message, sender): Promise<BackgroundResponse> => {
+    return handleMessage(message as BackgroundMessage, sender);
   }
 );
 
 async function handleMessage(
-  message: BackgroundMessage
+  message: BackgroundMessage,
+  sender: chrome.runtime.MessageSender
 ): Promise<BackgroundResponse> {
   try {
     switch (message.type) {
@@ -138,8 +140,22 @@ async function handleMessage(
       }
 
       case 'gm:register-menu': {
-        console.log(`[ScriptFox] Menu command registered: ${message.key} (script: ${message.scriptId})`);
+        const tabId = sender.tab?.id;
+        if (!tabId) return { success: false, error: 'Cannot determine tab' };
+        const scripts = await loadAllScripts();
+        const script = scripts.find((s) => s.id === message.scriptId);
+        registerMenuCommand(tabId, message.scriptId, script?.name || 'Unknown', message.key || 'Command');
         return { success: true };
+      }
+
+      case 'get:menu-commands': {
+        const commands = getMenuCommands(message.tabId);
+        return { success: true, data: commands };
+      }
+
+      case 'trigger:menu-command': {
+        const ok = await triggerMenuCommand(message.tabId, message.commandName);
+        return { success: ok };
       }
 
       default:
