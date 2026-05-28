@@ -7,6 +7,7 @@ import { getRuntimeApi } from '../shared/browser-api';
 import { listenMessages } from '../shared/messaging';
 import { registerMenuCommand, getMenuCommands, triggerMenuCommand, clearMenuCommands } from './menu-commands';
 import { analyzeScriptSafety, isAIEnabled } from './ai-providers';
+import { addDebugEvent, getDebugEvents, clearDebugEvents } from './debug-events';
 import { setupContextMenu } from './context-menu';
 import type { BackgroundMessage, BackgroundResponse, RuntimeScript } from '../shared/types';
 
@@ -134,23 +135,27 @@ async function handleMessage(
         if (!message.key) return { success: false, error: 'Missing key' };
         const vals = await getGMValues(message.scriptId);
         const val = vals[message.key];
+        addDebugEvent(message.scriptId, '', 'gm:storage', 'info', `GM_getValue("${message.key}")`);
         return { success: true, key: message.key, value: val };
       }
 
       case 'gm:set': {
         if (!message.key) return { success: false, error: 'Missing key' };
         await setGMValue(message.scriptId, message.key, message.value);
+        addDebugEvent(message.scriptId, '', 'gm:storage', 'info', `GM_setValue("${message.key}")`, message.value);
         return { success: true };
       }
 
       case 'gm:delete': {
         if (!message.key) return { success: false, error: 'Missing key' };
         await deleteGMValue(message.scriptId, message.key);
+        addDebugEvent(message.scriptId, '', 'gm:storage', 'info', `GM_deleteValue("${message.key}")`);
         return { success: true };
       }
 
       case 'gm:list': {
         const keys = await listGMKeys(message.scriptId);
+        addDebugEvent(message.scriptId, '', 'gm:storage', 'info', `GM_listValues() → ${keys.length} keys`);
         return { success: true, keys };
       }
 
@@ -235,6 +240,16 @@ async function handleMessage(
         }
       }
 
+      case 'debug:get-events': {
+        const result = getDebugEvents(message.scriptId);
+        return { success: true, data: result };
+      }
+
+      case 'debug:clear-events': {
+        clearDebugEvents(message.scriptId);
+        return { success: true };
+      }
+
       default:
         return { success: false, error: `Unknown message type: ${(message as any).type}` };
     }
@@ -272,6 +287,7 @@ async function handleGMXhr(
     });
 
     const responseText = await resp.text();
+    addDebugEvent(message.scriptId, '', 'gm:xhr', 'info', `${message.method || 'GET'} ${message.url} → ${resp.status}`);
 
     return {
       success: true,
@@ -280,6 +296,7 @@ async function handleGMXhr(
       responseText,
     };
   } catch (e) {
+    addDebugEvent(message.scriptId, '', 'gm:xhr', 'error', `${message.method || 'GET'} ${message.url} failed: ${(e as Error).message}`);
     return { success: false, error: (e as Error).message };
   }
 }

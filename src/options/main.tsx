@@ -10,6 +10,7 @@ import { CodeEditor } from './CodeEditor';
 import { MetadataPreview } from './MetadataPreview';
 import { Dialog } from './Dialog';
 import { MetadataEditor } from './editor/MetadataEditor';
+import { ActivityPanel } from './editor/ActivityPanel';
 
 const scripts = signal<StoredScript[]>([]);
 const error = signal('');
@@ -217,13 +218,18 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
   const code = useSignal(script.code), saveError = useSignal(''), saveSuccess = useSignal(''), saving = useSignal(false);
   const aiResult = useSignal(''), aiLoading = useSignal(false), aiError = useSignal('');
   const showMeta = useSignal(false);
+  const showActivity = useSignal(false);
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
         <h2 style={{ fontSize: 16, fontWeight: 700, flex: 1 }}>{script.name}</h2>
         <button class={`btn ${showMeta.value ? 'btn-primary' : 'btn-secondary'}`} style={{ fontSize: 12, padding: '5px 10px' }}
-          onClick={() => (showMeta.value = !showMeta.value)}>
+          onClick={() => { showMeta.value = !showMeta.value; showActivity.value = false; }}>
           {showMeta.value ? 'Hide Meta' : 'Metadata'}
+        </button>
+        <button class={`btn ${showActivity.value ? 'btn-primary' : 'btn-secondary'}`} style={{ fontSize: 12, padding: '5px 10px' }}
+          onClick={() => { showActivity.value = !showActivity.value; showMeta.value = false; }}>
+          {showActivity.value ? 'Hide Activity' : 'Activity'}
         </button>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           {script.meta.match.length > 0 && <span class="badge badge-info">{script.meta.match.length} domains</span>}
@@ -235,11 +241,16 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
 
       <div style={{ display: 'flex', gap: 16 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <CodeEditor value={code.value} onChange={(v) => (code.value = v)} style={{ height: showMeta.value ? 400 : 480, overflow: 'auto', borderRadius: 'var(--radius-md)' }} />
+          <CodeEditor value={code.value} onChange={(v) => (code.value = v)} style={{ height: showMeta.value || showActivity.value ? 400 : 480, overflow: 'auto', borderRadius: 'var(--radius-md)' }} />
         </div>
         {showMeta.value && (
           <div style={{ width: 280, flexShrink: 0, maxHeight: 480, overflow: 'auto', padding: 16, background: 'var(--color-surface-2)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-subtle)' }}>
             <MetadataEditor code={code.value} onCodeChange={(v) => (code.value = v)} />
+          </div>
+        )}
+        {showActivity.value && (
+          <div style={{ width: 280, flexShrink: 0, maxHeight: 480, overflow: 'auto', padding: 16, background: 'var(--color-surface-2)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-subtle)' }}>
+            <ActivityPanel scriptId={scriptId} />
           </div>
         )}
       </div>

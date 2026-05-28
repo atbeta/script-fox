@@ -111,7 +111,19 @@ export type BackgroundMessage =
   | GMOpenTabRequest
   | GMResourceRequest
   | GMDownloadRequest
-  | AIAnalyzeRequest;
+  | AIAnalyzeRequest
+  | DebugEventsRequest
+  | DebugClearRequest;
+
+export interface DebugEventsRequest {
+  type: 'debug:get-events';
+  scriptId?: string;
+}
+
+export interface DebugClearRequest {
+  type: 'debug:clear-events';
+  scriptId?: string;
+}
 
 export interface AIAnalyzeRequest {
   type: 'ai:analyze';
