@@ -11,6 +11,7 @@ import {
 import { parseMetadata } from '../runtime/metadata';
 import { generateId } from '../shared/id';
 import { getUserScriptsApi, getRuntimeApi } from '../shared/browser-api';
+import { generateGMEUiRuntime } from '../runtime/gme-ui-runtime';
 
 let fallbackRegistered = false;
 let relayRegistered = false;
@@ -317,6 +318,7 @@ async function fetchRequiredScripts(script: StoredScript): Promise<string> {
 }
 
 function wrapScriptCode(script: StoredScript, requireCode?: string): string {
+  const hasGMEUi = script.meta.grant.includes('GME_ui');
   return `
 (function() {
   var SCRIPT_ID = ${JSON.stringify(script.id)};
@@ -325,6 +327,8 @@ function wrapScriptCode(script: StoredScript, requireCode?: string): string {
   ${requireCode || ''}
 
   ${generateGMApiShim(script.id)}
+
+  ${hasGMEUi ? generateGMEUiRuntime(script.id) : ''}
 
   try {
     ${script.code}

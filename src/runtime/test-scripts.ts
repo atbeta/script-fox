@@ -239,6 +239,58 @@ const TEST_SCRIPTS: Record<string, { name: string; code: string; description: st
 })();
 `,
   },
+
+  'gme-ui-test': {
+    name: 'GME_ui SDK Test',
+    description: 'Verifies toast, panel, modal, floating button, and form APIs',
+    code: `// ==UserScript==
+// @name        ScriptFox GME_ui Test
+// @namespace   scriptfox-test
+// @version     1.0
+// @match       *://*/*
+// @grant       GME_ui
+// ==/UserScript==
+
+(function() {
+  'use strict';
+
+  console.log('[GME_ui Test] GME_ui SDK running');
+  console.log('[GME_ui Test] GME_ui available:', typeof GME_ui, Object.keys(GME_ui || {}));
+
+  if (typeof GME_ui === 'undefined') {
+    console.error('[GME_ui Test] GME_ui not injected!');
+    return;
+  }
+
+  GME_ui.toast('GME_ui SDK is working! 🎉', 3000);
+
+  var fab = GME_ui.floatingButton({
+    label: '🧪',
+    onClick: async function() {
+      var choice = await GME_ui.modal({
+        title: 'GME_ui Test',
+        content: 'This modal is rendered with Shadow DOM isolation.\\n\\nChoose an action:',
+        okText: 'Open Panel',
+      });
+
+      if (choice) {
+        var panel = GME_ui.panel({ title: 'GME_ui Panel', width: 340 });
+        panel.setContent('<h3 style="margin:0 0 12px">Panel Demo</h3><p>This panel uses Shadow DOM and is isolated from page CSS.</p><button onclick="alert(\'clicked\')" style="padding:6px 12px;background:#6366f1;color:#fff;border:none;border-radius:6px;cursor:pointer">Test Button</button>');
+      } else {
+        var result = await GME_ui.form({
+          title: 'Quick Settings',
+          fields: [
+            { key: 'name', label: 'Your Name', type: 'text', defaultValue: 'User' },
+            { key: 'notify', label: 'Enable Notifications', type: 'switch', defaultValue: true },
+          ],
+        });
+        if (result) GME_ui.toast('Saved: ' + JSON.stringify(result));
+      }
+    },
+  });
+})();
+`,
+  },
 };
 
 export function getTestScript(key: string) {
