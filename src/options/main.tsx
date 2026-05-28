@@ -469,7 +469,16 @@ function SettingsPage() {
               <span style={{ fontSize: 13, fontWeight: 500 }}>Chrome Built-in AI (Gemini Nano)</span>
               <span class="badge badge-info">Auto-detect</span>
             </div>
-            <details style={{ fontSize: 13 }}>
+            <details style={{ fontSize: 13 }} onToggle={async (e) => {
+              if ((e.target as HTMLDetailsElement).open) {
+                const stored = (await chrome.storage.local.get('sf_ai_config')).sf_ai_config;
+                if (stored?.openai) {
+                  (document.getElementById('sf-openai-key') as HTMLInputElement).value = stored.openai.apiKey || '';
+                  (document.getElementById('sf-openai-endpoint') as HTMLInputElement).value = stored.openai.endpoint || '';
+                  (document.getElementById('sf-openai-model') as HTMLInputElement).value = stored.openai.model || '';
+                }
+              }
+            }}>
               <summary style={{ cursor: 'pointer', fontWeight: 500, padding: '4px 0' }}>OpenAI (or compatible)</summary>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
                 <input type="password" placeholder="sk-..." id="sf-openai-key" style={{ fontSize: 12, padding: '8px 12px' }} />
@@ -487,7 +496,25 @@ function SettingsPage() {
                   }}>Save</button>
               </div>
             </details>
-            <details style={{ fontSize: 13 }}>
+            <details style={{ fontSize: 13 }} onToggle={async (e) => {
+              if ((e.target as HTMLDetailsElement).open) {
+                const stored = (await chrome.storage.local.get('sf_ai_config')).sf_ai_config;
+                if (stored?.anthropic) {
+                  (document.getElementById('sf-anthropic-key') as HTMLInputElement).value = stored.anthropic.apiKey || '';
+                  (document.getElementById('sf-anthropic-model') as HTMLInputElement).value = stored.anthropic.model || '';
+                }
+              }
+            }}>
+            </details>
+            <details style={{ fontSize: 13 }} onToggle={async (e) => {
+              if ((e.target as HTMLDetailsElement).open) {
+                const stored = (await chrome.storage.local.get('sf_ai_config')).sf_ai_config;
+                if (stored?.anthropic) {
+                  (document.getElementById('sf-anthropic-key') as HTMLInputElement).value = stored.anthropic.apiKey || '';
+                  (document.getElementById('sf-anthropic-model') as HTMLInputElement).value = stored.anthropic.model || '';
+                }
+              }
+            }}>
               <summary style={{ cursor: 'pointer', fontWeight: 500, padding: '4px 0' }}>Anthropic Claude</summary>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
                 <input type="password" placeholder="sk-ant-..." id="sf-anthropic-key" style={{ fontSize: 12, padding: '8px 12px' }} />
