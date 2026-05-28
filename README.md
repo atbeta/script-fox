@@ -1,16 +1,19 @@
 # ScriptFox
 
-A modern **Manifest V3-first** userscript manager for Chrome and Edge. Install, edit, and manage userscripts from Greasy Fork and other sources — with a clean, modern UI and full MV3 compatibility.
+A modern **Manifest V3-first** userscript manager for Chrome and Edge. Install, edit, debug, and manage userscripts — with built-in AI assistance, a powerful editor, and a clean UI.
 
 ## Features
 
 - **MV3 Native** — Built on Chrome's `userScripts` API for reliable injection
 - **Script Management** — Install, enable/disable, edit, update, and delete userscripts
-- **Code Editor** — Built-in CodeMirror 6 editor with syntax highlighting, search, undo/redo
-- **Security** — Permission risk assessment at install time, `@connect` enforcement for network requests
+- **Code Editor** — Built-in CodeMirror 6 with API completion, metadata editor, bracket matching
+- **AI Assistant** — Safety analysis, code explanation, bug fixing, metadata generation, TM script conversion. Supports Chrome Gemini Nano (free on-device), OpenAI, Anthropic
+- **Security** — Permission risk assessment, `@connect` enforcement, AI-powered safety check
+- **Runtime Debug** — Activity timeline showing XHR, storage, errors per script
 - **Auto Updates** — Automatic update checking for scripts with `@updateURL`
-- **Import/Export** — Backup and restore all scripts as JSON
-- **Dark Mode** — Automatic light/dark theme based on system preference
+- **Import/Export** — JSON backup/restore, GitHub Gist cloud sync
+- **Greasy Fork Integration** — Right-click install, auto-detect scripts on Greasy Fork pages
+- **Dark Mode** — Automatic light/dark theme with sidebar navigation
 
 ## Supported GM APIs
 
@@ -19,7 +22,22 @@ A modern **Manifest V3-first** userscript manager for Chrome and Edge. Install, 
 | `GM_getValue` / `GM_setValue` / `GM_deleteValue` / `GM_listValues` | Supported |
 | `GM_addStyle` | Supported |
 | `GM_xmlhttpRequest` | Supported (GET/POST, `@connect` enforced) |
-| `GM_registerMenuCommand` | Basic support |
+| `GM_registerMenuCommand` | Supported |
+| `GM_notification` | Supported |
+| `GM_openInTab` | Supported |
+| `GM_setClipboard` | Supported |
+| `GM_download` | Supported |
+| `GM_getResourceText` | Supported |
+| `GM_addElement` | Supported |
+| `@require` | Supported (fetched at install time) |
+
+## GME_ Extended APIs
+
+| API | Status |
+|---|---|
+| `GME_ui.toast` / `GME_ui.panel` / `GME_ui.modal` | Supported |
+| `GME_ui.form` / `GME_ui.floatingButton` | Supported |
+| `GME_ai.summarize` / `GME_ai.extract` / `GME_ai.classify` | Supported |
 
 ## Supported Metadata
 
@@ -27,46 +45,31 @@ A modern **Manifest V3-first** userscript manager for Chrome and Edge. Install, 
 
 ## Installation
 
-### Chrome Web Store / Edge Add-ons
-
-*Coming soon — pending store review.*
-
 ### Developer Mode
 
-1. Clone the repository:
+1. Clone and build:
    ```bash
-   git clone https://github.com/your-org/scriptfox.git
+   git clone https://github.com/scriptfox/scriptfox.git
    cd scriptfox
    npm install
    npm run build
    ```
-2. Open Chrome and navigate to `chrome://extensions`
-3. Enable **Developer mode** (top right)
-4. Click **Load unpacked** and select the `dist/` directory
+2. Open Chrome → `chrome://extensions` → Developer mode → Load unpacked → select `dist/`
 
 ### Requirements
 
 - Chrome 120+ or Edge 120+
-- `chrome.userScripts` API support (Developer mode required until published)
+- For `chrome.userScripts` API: enable `chrome://flags/#user-scripts-extension`
 
 ## Development
 
 ```bash
 npm install          # Install dependencies
-npm run dev          # Start development server (Vite HMR)
-npm run build        # Production build to dist/
-npm test             # Run unit tests (vitest)
+npm run build        # Chrome/Edge build to dist/
+npm run build:firefox # Firefox build to dist-firefox/
+npm test             # Unit tests (vitest)
 npm run lint         # TypeScript type checking
-```
-
-## Architecture
-
-```
-MV3 Extension
-├── Service Worker    — Script registry, updates, GM API proxy, storage
-├── UserScript Runtime — Metadata parser, match engine, GM API shim
-├── Popup UI          — Current tab scripts, enable/disable
-└── Dashboard UI      — Script list, editor, install, settings, import/export
+npm run release      # Build + zip for Chrome Web Store
 ```
 
 ## Tech Stack
@@ -76,26 +79,11 @@ MV3 Extension
 | Extension | Manifest V3 |
 | Runtime | `chrome.userScripts` API |
 | UI | Preact + Signals |
-| Editor | CodeMirror 6 |
+| Editor | CodeMirror 6 + autocomplete |
+| AI | Chrome Prompt API / OpenAI / Anthropic |
 | Build | Vite + TypeScript |
-| Storage | `chrome.storage.local` |
 | Tests | Vitest |
-
-## Known Limitations
-
-- `document_start` injection timing may not be as early as MV2 content scripts
-- `USER_SCRIPT` isolated world cannot access page JavaScript variables — use `@grant none` for MAIN world access
-- `GM_xmlhttpRequest` does not support binary response types
-- Some advanced GM APIs (`GM_notification`, `GM_openInTab`, etc.) are not yet implemented
-
-## Compatibility
-
-See [docs/compatibility.md](docs/compatibility.md) for detailed compatibility tracking and [docs/mv3-boundaries.md](docs/mv3-boundaries.md) for MV3 capability boundaries.
 
 ## License
 
-MIT — See [LICENSE](LICENSE)
-
----
-
-**ScriptFox** is inspired by Violentmonkey and built from the ground up for the MV3 era.
+MIT

@@ -291,6 +291,49 @@ const TEST_SCRIPTS: Record<string, { name: string; code: string; description: st
 })();
 `,
   },
+
+  'gme-ai-test': {
+    name: 'GME_ai SDK Test',
+    description: 'Verifies GME_ai.summarize with a sample text',
+    code: `// ==UserScript==
+// @name        ScriptFox GME_ai Test
+// @namespace   scriptfox-test
+// @version     1.0
+// @match       *://*/*
+// @grant       GME_ai
+// ==/UserScript==
+
+(async function() {
+  'use strict';
+
+  console.log('[GME_ai Test] GME_ai available:', typeof GME_ai, Object.keys(GME_ai || {}));
+
+  if (typeof GME_ai === 'undefined') {
+    console.error('[GME_ai Test] GME_ai not injected! Check @grant GME_ai');
+    return;
+  }
+
+  try {
+    var summary = await GME_ai.summarize({
+      text: 'The quick brown fox jumps over the lazy dog. This sentence contains every letter of the English alphabet. It is commonly used for typing practice and font testing.',
+      maxWords: 10
+    });
+    console.log('[GME_ai Test] summarize result:', summary);
+
+    var label = await GME_ai.classify({
+      text: 'Your order has been shipped and will arrive tomorrow.',
+      labels: ['spam', 'shipping', 'complaint', 'general']
+    });
+    console.log('[GME_ai Test] classify result:', label);
+
+    GME_ui && GME_ui.toast('AI: ' + label + ' - ' + (summary || '').substring(0, 50));
+  } catch(e) {
+    console.error('[GME_ai Test] Failed:', e.message);
+    console.log('[GME_ai Test] This is expected if no AI provider is configured.');
+  }
+})();
+`,
+  },
 };
 
 export function getTestScript(key: string) {
