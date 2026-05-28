@@ -4,6 +4,7 @@ import { getScriptRisk } from './script-risk';
 import { checkCompatibility } from '../runtime/compatibility';
 import { useSignal } from '@preact/signals';
 import { sendMessage } from '../shared/messaging';
+import { t, locale } from '../shared/i18n';
 
 interface MetadataPreviewProps {
   meta: ScriptMeta;
@@ -14,6 +15,7 @@ interface MetadataPreviewProps {
 }
 
 export function MetadataPreview({ meta, warnings, hasBlock, existingScript, scriptCode }: MetadataPreviewProps) {
+  void locale.value;
   const risk = getScriptRisk(meta);
   const compatIssues = checkCompatibility(meta);
   const aiResult = useSignal('');
@@ -21,31 +23,26 @@ export function MetadataPreview({ meta, warnings, hasBlock, existingScript, scri
   const aiError = useSignal('');
 
   return (
-    <div style={{
-      marginTop: 16, padding: 16,
-      background: 'var(--color-surface-2)',
-      borderRadius: 'var(--radius-md)',
-      border: '1px solid var(--color-border-subtle)',
-    }}>
-      <h4 style={{ fontSize: 14, marginBottom: 12 }}>Script Preview</h4>
+    <div class="panel-card" style={{ marginTop: 16 }}>
+      <h4 class="panel-card__title">{t('preview.title')}</h4>
 
       {!hasBlock && (
-        <div style={{ padding: '8px 12px', background: '#fef3c7', color: '#92400e', borderRadius: 'var(--radius-sm)', marginBottom: 12, fontSize: 13 }}>
-          No metadata block found.
+        <div class="alert alert--danger" style={{ marginBottom: 12, background: 'var(--color-warning-bg)', color: 'var(--color-warning)', border: 'none' }}>
+          {t('preview.noBlock')}
         </div>
       )}
 
       <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
         <tbody>
-          <MetadataRow label="Name" value={meta.name || '(unnamed)'} />
-          {meta.version && <MetadataRow label="Version" value={meta.version} />}
-          {meta.description && <MetadataRow label="Description" value={meta.description} />}
-          {meta.match.length > 0 && <MetadataRow label="Matches" value={meta.match.join(', ')} mono />}
-          {meta.include.length > 0 && <MetadataRow label="Includes" value={meta.include.join(', ')} mono />}
-          {meta.grant.length > 0 && <MetadataRow label="Grants" value={meta.grant.join(', ')} />}
-          {meta.connect.length > 0 && <MetadataRow label="Connects" value={meta.connect.join(', ')} mono />}
+          <MetadataRow label={t('meta.name')} value={meta.name || t('preview.unnamed')} />
+          {meta.version && <MetadataRow label={t('meta.version')} value={meta.version} />}
+          {meta.description && <MetadataRow label={t('meta.description')} value={meta.description} />}
+          {meta.match.length > 0 && <MetadataRow label={t('preview.matches')} value={meta.match.join(', ')} mono />}
+          {meta.include.length > 0 && <MetadataRow label={t('preview.includes')} value={meta.include.join(', ')} mono />}
+          {meta.grant.length > 0 && <MetadataRow label={t('preview.grants')} value={meta.grant.join(', ')} />}
+          {meta.connect.length > 0 && <MetadataRow label={t('preview.connects')} value={meta.connect.join(', ')} mono />}
           <tr>
-            <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)' }}>Risk</td>
+            <td style={{ padding: '4px 8px 4px 0', color: 'var(--color-text-secondary)' }}>{t('preview.risk')}</td>
             <td style={{ padding: 4 }}>
               <span style={{ color: risk.color, fontWeight: 600 }}>{risk.level}</span>
             </td>
@@ -55,7 +52,7 @@ export function MetadataPreview({ meta, warnings, hasBlock, existingScript, scri
 
       {compatIssues.length > 0 && (
         <div style={{ marginTop: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Compatibility</div>
+          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{t('preview.compat')}</div>
           {compatIssues.map((issue, index) => (
             <div key={index} style={{
               fontSize: 12, padding: '6px 8px', borderRadius: 'var(--radius-sm)', marginBottom: 4,
@@ -70,9 +67,9 @@ export function MetadataPreview({ meta, warnings, hasBlock, existingScript, scri
 
       {warnings.length > 0 && (
         <div style={{ marginTop: 12 }}>
-          <div style={{ fontSize: 13, color: 'var(--color-warning)', fontWeight: 600, marginBottom: 4 }}>Warnings</div>
+          <div style={{ fontSize: 13, color: 'var(--color-warning)', fontWeight: 600, marginBottom: 4 }}>{t('preview.warnings')}</div>
           {warnings.map((warning, index) => (
-            <div key={index} style={{ fontSize: 12, padding: '4px 8px', background: '#fef3c7', color: '#92400e', borderRadius: 'var(--radius-sm)', marginBottom: 4 }}>
+            <div key={index} class="alert" style={{ fontSize: 12, padding: '4px 8px', background: 'var(--color-warning-bg)', color: 'var(--color-warning)', borderRadius: 'var(--radius-sm)', marginBottom: 4, border: 'none' }}>
               {warning.message}
             </div>
           ))}
@@ -80,17 +77,20 @@ export function MetadataPreview({ meta, warnings, hasBlock, existingScript, scri
       )}
 
       {existingScript && (
-        <div style={{ marginTop: 12, padding: '8px 12px', background: '#dbeafe', color: '#1e40af', borderRadius: 'var(--radius-sm)', fontSize: 13 }}>
-          A script with the same name and namespace is already installed ({existingScript.name}
-          {existingScript.version ? ` v${existingScript.version}` : ''}). Installing will update it.
+        <div class="alert alert--success" style={{ marginTop: 12, fontSize: 13 }}>
+          {t('preview.existingUpdate', {
+            name: existingScript.name,
+            version: existingScript.version ? ` v${existingScript.version}` : '',
+          })}
         </div>
       )}
 
       {scriptCode && (
         <div style={{ marginTop: 14, padding: 12, background: 'var(--color-surface-3)', borderRadius: 'var(--radius-sm)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>AI Safety Check</span>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>{t('preview.aiSafety')}</span>
             <button
+              type="button"
               class="btn btn-primary"
               style={{ fontSize: 11, padding: '4px 12px' }}
               disabled={aiLoading.value}
@@ -99,11 +99,11 @@ export function MetadataPreview({ meta, warnings, hasBlock, existingScript, scri
                 try {
                   const res = await sendMessage<string>({ type: 'ai:analyze', action: 'safety', code: scriptCode });
                   if (res.success && res.data) aiResult.value = res.data;
-                  else aiError.value = res.error || 'Analysis failed';
+                  else aiError.value = res.error || t('editor.aiFailed');
                 } catch (e) { aiError.value = (e as Error).message; }
                 aiLoading.value = false;
               }}>
-              {aiLoading.value ? 'Analyzing...' : 'Analyze'}
+              {aiLoading.value ? t('preview.analyzing') : t('preview.analyze')}
             </button>
           </div>
           {aiResult.value && (

@@ -88,8 +88,8 @@ async function handleMessage(
       }
 
       case 'install:script': {
-        await registerScript(message.code);
-        return { success: true };
+        const script = await registerScript(message.code);
+        return { success: true, data: script };
       }
 
       case 'preview:script': {

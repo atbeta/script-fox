@@ -52,39 +52,41 @@ async function installScript(url: string, existingNames: Array<{ name: string; n
   }
 }
 
-function injectInstallButtons() {
+async function injectInstallButtons() {
   const installLinks = findInstallLinks();
   if (installLinks.length === 0) return;
 
   const existing = document.getElementById('scriptfox-gf-banner');
   if (existing) return;
 
-  const lang = navigator.language?.startsWith('zh') ? 'zh' : 'en';
+  const { t, initLocale } = await import('../shared/i18n');
+  await initLocale();
 
   const banner = document.createElement('div');
   banner.id = 'scriptfox-gf-banner';
   banner.style.cssText = `
     position: fixed; bottom: 16px; right: 16px; z-index: 99999;
-    background: linear-gradient(135deg, #6366f1, #a855f7);
-    color: #fff; border-radius: 10px; padding: 12px 18px;
+    background: #2a2a2e;
+    color: #ececef; border-radius: 8px; padding: 10px 16px;
     font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-    font-size: 13px; box-shadow: 0 4px 20px rgba(99,102,241,0.4);
+    font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    border: 1px solid rgba(255,255,255,0.1);
     display: flex; align-items: center; gap: 10px; cursor: pointer;
     transition: transform 0.15s ease;
   `;
 
   const countText = installLinks.length > 1
-    ? (lang === 'zh' ? `安装 ${installLinks.length} 个脚本` : `Install ${installLinks.length} scripts`)
-    : (lang === 'zh' ? '安装脚本' : 'Install script');
+    ? t('gf.banner', { count: installLinks.length })
+    : t('gf.bannerOne');
 
   banner.innerHTML = `
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="5" fill="rgba(255,255,255,0.2)"/><path d="M7 8l5 4-5 4V8z" fill="#fff"/><path d="M12 8l5 4-5 4V8z" fill="#fff" opacity=".6"/></svg>
-    <span style="font-weight:600">${lang==='zh'?'用 ScriptFox ':''}${countText}${lang==='en'?' with ScriptFox':''}</span>
+    <span style="font-weight:600">${countText}</span>
   `;
   banner.addEventListener('mouseenter', () => { banner.style.transform = 'scale(1.02)'; });
   banner.addEventListener('mouseleave', () => { banner.style.transform = 'scale(1)'; });
   banner.addEventListener('click', async () => {
-    banner.innerHTML = `<span>${lang==='zh'?'安装中...':'Installing...'}</span>`;
+    banner.innerHTML = `<span>${t('gf.installing')}</span>`;
     const existingScripts = await getInstalledScripts();
     let ok = 0, skipped = 0;
     for (const url of installLinks) {
@@ -92,10 +94,7 @@ function injectInstallButtons() {
       if (result.success) ok++;
       else if (result.error === 'already-installed') skipped++;
     }
-    const msg = lang === 'zh'
-      ? `已完成 ${ok}/${installLinks.length}${skipped > 0 ? `（${skipped} 个已安装）` : ''}！`
-      : `${ok}/${installLinks.length} installed${skipped > 0 ? ` (${skipped} already installed)` : ''}!`;
-    banner.innerHTML = `<span>${msg}</span>`;
+    banner.innerHTML = `<span>${t('gf.installed', { ok, total: installLinks.length })}</span>`;
     setTimeout(() => banner.remove(), 3000);
   });
 
