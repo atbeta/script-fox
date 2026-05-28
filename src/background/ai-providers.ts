@@ -114,26 +114,30 @@ class AnthropicProvider implements AIProvider {
 let activeProvider: AIProvider | null = null;
 let configuredOpenAI: string | null = null;
 let configuredAnthropic: string | null = null;
-let configLoaded = false;
 
 async function loadConfig() {
-  if (configLoaded) return;
   const stored = (await chrome.storage.local.get('sf_ai_config')).sf_ai_config;
   if (stored) {
     if (stored.openai) {
       const { apiKey, endpoint, model } = stored.openai;
       configuredOpenAI = JSON.stringify({ apiKey, endpoint, model });
+    } else {
+      configuredOpenAI = null;
     }
     if (stored.anthropic) {
       const { apiKey, model } = stored.anthropic;
       configuredAnthropic = JSON.stringify({ apiKey, model });
+    } else {
+      configuredAnthropic = null;
     }
+  } else {
+    configuredOpenAI = null;
+    configuredAnthropic = null;
   }
-  configLoaded = true;
 }
 
 export async function getAIProvider(): Promise<AIProvider | null> {
-  if (activeProvider) return activeProvider;
+  activeProvider = null;
   await loadConfig();
 
   try {
@@ -160,26 +164,12 @@ export async function getAIProvider(): Promise<AIProvider | null> {
 }
 
 export async function isAIEnabled(): Promise<boolean> {
+  await loadConfig();
   return (await tryChromeAI()) || !!configuredOpenAI || !!configuredAnthropic;
 }
 
-export function setOpenAIConfig(apiKey: string, endpoint?: string, model?: string) {
-  configuredOpenAI = JSON.stringify({ apiKey, endpoint, model });
-  activeProvider = null;
-  configLoaded = false;
-}
-
-export function setAnthropicConfig(apiKey: string, model?: string) {
-  configuredAnthropic = JSON.stringify({ apiKey, model });
-  activeProvider = null;
-  configLoaded = false;
-}
-
 export function clearAIConfig() {
-  configuredOpenAI = null;
-  configuredAnthropic = null;
   activeProvider = null;
-  configLoaded = false;
 }
 
 export function getAIConfigStatus(): { chromeAI: boolean; openai: boolean; anthropic: boolean } {
