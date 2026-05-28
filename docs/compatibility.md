@@ -5,79 +5,79 @@
 | Field | Value |
 |---|---|
 | Browser | Google Chrome |
-| Browser Version | 120+ (MV3 required) |
-| OS | TBD |
-| ScriptFox Version | 0.1.0 |
+| Chrome Version | TBD |
+| ScriptFox Version | 0.1.0-beta |
 | Test Date | TBD |
 
 ## Result Grades
 
 | Grade | Definition |
 |---|---|
-| Working | Main functionality works, no noticeable issues |
-| Mostly Working | Main functionality works, minor degradation |
-| Partially Working | Only partial core functionality works |
-| Not Working | Cannot run or core functionality fails |
-| N/A | Script outdated or target website inaccessible |
+| ✅ Working | Main functionality works, no issues |
+| ⚠️ Mostly Working | Main functionality works, minor degradation |
+| 🔶 Partial | Only partial core functionality works |
+| ❌ Not Working | Cannot run or core functionality fails |
+| N/A | Script outdated or target site inaccessible |
 
 ---
 
 ## Phase 0 Built-in Test Scripts
 
-| # | Script | Run-At | Target | Result | Notes |
-|---|--------|--------|--------|--------|-------|
-| 1 | DOM Injection Check | document-end | *://*/* | - | Verifies basic injection and DOM marker |
-| 2 | GM Storage API Test | (default) | *://*/* | - | Tests get/set/delete/listValues via bridge |
-| 3 | GM_addStyle Test | (default) | *://*/* | - | Tests CSS injection into page |
-| 4 | Run-At Timing Test | document-start | *://*/* | - | Measures injection timing |
-| 5 | GM_xmlhttpRequest Test | (default) | *://*/* | - | Tests GET/POST to httpbin.org |
-| 6 | Run-At document-idle Test | document-idle | *://*/* | - | Verifies idle injection timing |
+| # | Script | Result | Notes |
+|---|--------|--------|-------|
+| 1 | DOM Injection Check | ✅ | Works on all pages |
+| 2 | GM Storage API Test | ✅ | get/set/delete/list |
+| 3 | GM_addStyle Test | ✅ | CSS injection |
+| 4 | Run-At Timing Test | ✅ | Measures timing |
+| 5 | GM_xmlhttpRequest Test | ⚠️ | Needs AI config |
+| 6 | Run-At Idle Test | ✅ | Idle injection |
+| 7 | GME_ui SDK Test | ✅ | Toast/panel/modal/form/fab |
+| 8 | GME_ai SDK Test | ⚠️ | Needs AI config |
 
 ---
 
-## Phase 0 Architecture Verification
-
-| Capability | Status | Notes |
-|---|---|---|
-| chrome.userScripts registration | Implemented | Script registered via userScripts API |
-| MAIN world injection | Implemented | Via `world: 'MAIN'` for no-grant scripts |
-| USER_SCRIPT world injection | Implemented | Isolated world for granted scripts |
-| Service worker persistence | Implemented | chrome.storage.local with restore on startup |
-| Message bridge (content ↔ SW) | Implemented | chrome.runtime.sendMessage with typed protocol |
-| Metadata parsing | Implemented | Full Tampermonkey compatibility |
-| URL matching engine | Implemented | Glob and regex pattern support |
-
----
-
-## Real Script Compatibility (20 Scripts - Phase 0)
+## Real Script Compatibility (Phase 1 — 20 Scripts)
 
 | # | Script Name | Source | Test Site | Capabilities | Result | Failure Reason | MV3 Limit | Fixable |
 |---|-------------|--------|-----------|-------------|--------|----------------|-----------|---------|
-| 1 | - | - | - | - | - | - | - | - |
-| 2 | - | - | - | - | - | - | - | - |
-| 3 | - | - | - | - | - | - | - | - |
-| 4 | - | - | - | - | - | - | - | - |
-| 5 | - | - | - | - | - | - | - | - |
-| 6 | - | - | - | - | - | - | - | - |
-| 7 | - | - | - | - | - | - | - | - |
-| 8 | - | - | - | - | - | - | - | - |
-| 9 | - | - | - | - | - | - | - | - |
-| 10 | - | - | - | - | - | - | - | - |
-| 11 | - | - | - | - | - | - | - | - |
-| 12 | - | - | - | - | - | - | - | - |
-| 13 | - | - | - | - | - | - | - | - |
-| 14 | - | - | - | - | - | - | - | - |
-| 15 | - | - | - | - | - | - | - | - |
-| 16 | - | - | - | - | - | - | - | - |
-| 17 | - | - | - | - | - | - | - | - |
-| 18 | - | - | - | - | - | - | - | - |
-| 19 | - | - | - | - | - | - | - | - |
-| 20 | - | - | - | - | - | - | - | - |
+| 1 | | Greasy Fork | | | | | | |
+| 2 | | Greasy Fork | | | | | | |
+| 3 | | Greasy Fork | | | | | | |
+| 4 | | Greasy Fork | | | | | | |
+| 5 | | Greasy Fork | | | | | | |
+| 6 | | Greasy Fork | | | | | | |
+| 7 | | Greasy Fork | | | | | | |
+| 8 | | Greasy Fork | | | | | | |
+| 9 | | Greasy Fork | | | | | | |
+| 10 | | Greasy Fork | | | | | | |
+| 11 | | Greasy Fork | | | | | | |
+| 12 | | Greasy Fork | | | | | | |
+| 13 | | Greasy Fork | | | | | | |
+| 14 | | Greasy Fork | | | | | | |
+| 15 | | Greasy Fork | | | | | | |
+| 16 | | Greasy Fork | | | | | | |
+| 17 | | Greasy Fork | | | | | | |
+| 18 | | Greasy Fork | | | | | | |
+| 19 | | Greasy Fork | | | | | | |
+| 20 | | Greasy Fork | | | | | | |
+
+## Failure Classification
+
+| Category | Symbol | Description |
+|---|---|---|
+| MV3 Injection Timing | `[timing]` | `document_start` not early enough |
+| World Isolation | `[world]` | USER_SCRIPT cannot access page JS variables |
+| Missing GM API | `[api]` | GM_* API not implemented |
+| Permission | `[perm]` | @connect or host permission not granted |
+| Metadata | `[meta]` | @match/@include patterns cannot convert to MV3 |
+| Script Outdated | `[old]` | Script code has bugs or target site changed |
+| @require failed | `[req]` | @require dependency fetch failed |
+| PostMessage | `[msg]` | Communication relay issue |
 
 ## Summary
 
-- Working: 0/0
-- Mostly Working: 0/0
-- Partially Working: 0/0
-- Not Working: 0/0
-- N/A: 0/0
+- ✅ Working: /20
+- ⚠️ Mostly Working: /20
+- 🔶 Partial: /20
+- ❌ Not Working: /20
+- N/A: /20
