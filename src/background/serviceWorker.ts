@@ -6,7 +6,7 @@ import { exportScriptsAsJSON, importScriptsFromJSON } from './io';
 import { getRuntimeApi } from '../shared/browser-api';
 import { listenMessages } from '../shared/messaging';
 import { registerMenuCommand, getMenuCommands, triggerMenuCommand, clearMenuCommands } from './menu-commands';
-import { analyzeScript, isAIEnabled } from './ai-providers';
+import { analyzeScript, isAIEnabled, getAIProvider } from './ai-providers';
 import { addDebugEvent, getDebugEvents, clearDebugEvents } from './debug-events';
 import { setupContextMenu } from './context-menu';
 import type { BackgroundMessage, BackgroundResponse, RuntimeScript } from '../shared/types';
@@ -234,6 +234,36 @@ async function handleMessage(
       case 'ai:analyze': {
         try {
           const result = await analyzeScript(message.action || 'safety', message.code, { runEvents: message.context });
+          return { success: true, data: result };
+        } catch (e) {
+          return { success: false, error: (e as Error).message };
+        }
+      }
+
+      case 'ai:summarize':
+      case 'ai:extract':
+      case 'ai:classify': {
+        try {
+          const provider = await getAIProvider();
+          if (!provider) return { success: false, error: 'No AI provider configured' };
+
+          let systemPrompt: string;
+          let userPrompt: string;
+
+          if (message.type === 'ai:summarize') {
+            systemPrompt = 'Summarize text concisely.';
+            userPrompt = `Summarize in ${message.maxWords || 100} words or less:\n\n${message.text}`;
+          } else if (message.type === 'ai:extract') {
+            systemPrompt = 'Extract structured data from text. Return ONLY valid JSON matching the schema.';
+            userPrompt = `Extract data matching this schema: ${JSON.stringify(message.schema)}\n\nText:\n${message.text}`;
+          } else {
+            systemPrompt = 'Classify text into one of the given labels. Return ONLY the label name.';
+            userPrompt = `Classify into one of: ${(message.labels || []).join(', ')}\n\nText:\n${message.text}`;
+          }
+
+          addDebugEvent(message.scriptId, '', 'gm:xhr', 'info', `AI ${message.type.replace('ai:', '')}`);
+
+          const result = await provider.prompt(systemPrompt, userPrompt);
           return { success: true, data: result };
         } catch (e) {
           return { success: false, error: (e as Error).message };

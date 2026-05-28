@@ -113,7 +113,17 @@ export type BackgroundMessage =
   | GMDownloadRequest
   | AIAnalyzeRequest
   | DebugEventsRequest
-  | DebugClearRequest;
+  | DebugClearRequest
+  | AIActionRequest;
+
+export interface AIActionRequest {
+  type: 'ai:summarize' | 'ai:extract' | 'ai:classify';
+  scriptId: string;
+  text: string;
+  maxWords?: number;
+  schema?: Record<string, string>;
+  labels?: string[];
+}
 
 export interface DebugEventsRequest {
   type: 'debug:get-events';
