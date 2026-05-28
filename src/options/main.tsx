@@ -9,6 +9,7 @@ import { parseMetadataDetailed, type ParseWarning } from '../runtime/metadata';
 import { CodeEditor } from './CodeEditor';
 import { MetadataPreview } from './MetadataPreview';
 import { Dialog } from './Dialog';
+import { MetadataEditor } from './editor/MetadataEditor';
 
 const scripts = signal<StoredScript[]>([]);
 const error = signal('');
@@ -215,10 +216,15 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
   if (!script) { onClose(); return null; }
   const code = useSignal(script.code), saveError = useSignal(''), saveSuccess = useSignal(''), saving = useSignal(false);
   const aiResult = useSignal(''), aiLoading = useSignal(false), aiError = useSignal('');
+  const showMeta = useSignal(false);
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
         <h2 style={{ fontSize: 16, fontWeight: 700, flex: 1 }}>{script.name}</h2>
+        <button class={`btn ${showMeta.value ? 'btn-primary' : 'btn-secondary'}`} style={{ fontSize: 12, padding: '5px 10px' }}
+          onClick={() => (showMeta.value = !showMeta.value)}>
+          {showMeta.value ? 'Hide Meta' : 'Metadata'}
+        </button>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           {script.meta.match.length > 0 && <span class="badge badge-info">{script.meta.match.length} domains</span>}
           {script.meta.grant.filter(g => g !== 'none').length > 0 && <span class="badge badge-neutral">{script.meta.grant.filter(g => g !== 'none').length} APIs</span>}
@@ -226,7 +232,17 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
       </div>
       {saveError.value && <div style={{ padding: '8px 12px', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-sm)', marginBottom: 8, fontSize: 12 }}>{saveError}</div>}
       {saveSuccess.value && <div style={{ padding: '8px 12px', background: 'var(--color-success-bg)', color: 'var(--color-success)', borderRadius: 'var(--radius-sm)', marginBottom: 8, fontSize: 12 }}>{saveSuccess}</div>}
-      <CodeEditor value={code.value} onChange={(v) => (code.value = v)} style={{ height: 400, overflow: 'auto', borderRadius: 'var(--radius-md)' }} />
+
+      <div style={{ display: 'flex', gap: 16 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <CodeEditor value={code.value} onChange={(v) => (code.value = v)} style={{ height: showMeta.value ? 400 : 480, overflow: 'auto', borderRadius: 'var(--radius-md)' }} />
+        </div>
+        {showMeta.value && (
+          <div style={{ width: 280, flexShrink: 0, maxHeight: 480, overflow: 'auto', padding: 16, background: 'var(--color-surface-2)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-subtle)' }}>
+            <MetadataEditor code={code.value} onCodeChange={(v) => (code.value = v)} />
+          </div>
+        )}
+      </div>
 
       <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
         <button

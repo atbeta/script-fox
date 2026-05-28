@@ -5,6 +5,8 @@ import { javascript } from '@codemirror/lang-javascript';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { syntaxHighlighting, defaultHighlightStyle, bracketMatching, foldGutter, indentOnInput } from '@codemirror/language';
 import { searchKeymap } from '@codemirror/search';
+import { autocompletion } from '@codemirror/autocomplete';
+import { gmCompletions } from './editor/completions';
 import type { ComponentProps } from 'preact';
 
 interface CodeEditorProps {
@@ -86,6 +88,7 @@ export function CodeEditor({ value, onChange, readonly, style }: CodeEditorProps
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
         javascript(),
+        autocompletion({ override: [gmCompletions] }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && onChangeRef.current) {
             onChangeRef.current(update.state.doc.toString());
