@@ -135,27 +135,27 @@ async function handleMessage(
         if (!message.key) return { success: false, error: 'Missing key' };
         const vals = await getGMValues(message.scriptId);
         const val = vals[message.key];
-        addDebugEvent(message.scriptId, '', 'gm:storage', 'info', `GM_getValue("${message.key}")`);
+        addDebugEvent(message.scriptId, '', 'gm:storage', 'info', `GM_getValue("${message.key}")`, undefined, sender.tab?.id, sender.tab?.url);
         return { success: true, key: message.key, value: val };
       }
 
       case 'gm:set': {
         if (!message.key) return { success: false, error: 'Missing key' };
         await setGMValue(message.scriptId, message.key, message.value);
-        addDebugEvent(message.scriptId, '', 'gm:storage', 'info', `GM_setValue("${message.key}")`, message.value);
+        addDebugEvent(message.scriptId, '', 'gm:storage', 'info', `GM_setValue("${message.key}")`, message.value, sender.tab?.id, sender.tab?.url);
         return { success: true };
       }
 
       case 'gm:delete': {
         if (!message.key) return { success: false, error: 'Missing key' };
         await deleteGMValue(message.scriptId, message.key);
-        addDebugEvent(message.scriptId, '', 'gm:storage', 'info', `GM_deleteValue("${message.key}")`);
+        addDebugEvent(message.scriptId, '', 'gm:storage', 'info', `GM_deleteValue("${message.key}")`, undefined, sender.tab?.id, sender.tab?.url);
         return { success: true };
       }
 
       case 'gm:list': {
         const keys = await listGMKeys(message.scriptId);
-        addDebugEvent(message.scriptId, '', 'gm:storage', 'info', `GM_listValues() → ${keys.length} keys`);
+        addDebugEvent(message.scriptId, '', 'gm:storage', 'info', `GM_listValues() → ${keys.length} keys`, undefined, sender.tab?.id, sender.tab?.url);
         return { success: true, keys };
       }
 
@@ -261,7 +261,7 @@ async function handleMessage(
             userPrompt = `Classify into one of: ${(message.labels || []).join(', ')}\n\nText:\n${message.text}`;
           }
 
-          addDebugEvent(message.scriptId, '', 'gm:xhr', 'info', `AI ${message.type.replace('ai:', '')}`);
+          addDebugEvent(message.scriptId, '', 'gm:xhr', 'info', `AI ${message.type.replace('ai:', '')}`, undefined, sender.tab?.id, sender.tab?.url);
 
           const result = await provider.prompt(systemPrompt, userPrompt);
           return { success: true, data: result };
@@ -317,7 +317,7 @@ async function handleGMXhr(
     });
 
     const responseText = await resp.text();
-    addDebugEvent(message.scriptId, '', 'gm:xhr', 'info', `${message.method || 'GET'} ${message.url} → ${resp.status}`);
+    addDebugEvent(message.scriptId, '', 'gm:xhr', 'info', `${message.method || 'GET'} ${message.url} → ${resp.status}`, undefined, undefined, message.url);
 
     return {
       success: true,
@@ -326,7 +326,7 @@ async function handleGMXhr(
       responseText,
     };
   } catch (e) {
-    addDebugEvent(message.scriptId, '', 'gm:xhr', 'error', `${message.method || 'GET'} ${message.url} failed: ${(e as Error).message}`);
+    addDebugEvent(message.scriptId, '', 'gm:xhr', 'error', `${message.method || 'GET'} ${message.url} failed: ${(e as Error).message}`, undefined, undefined, message.url);
     return { success: false, error: (e as Error).message };
   }
 }

@@ -86,7 +86,7 @@ export function generateGMEUiRuntime(scriptId: string): string {
     var content = document.createElement('div');
     content.style.cssText = 'flex:1;overflow:auto;padding:16px';
 
-    wrapper.appendChild(header); wrapper.appendChild(content); root.el.appendChild(wrapper);
+      wrapper.appendChild(header); wrapper.appendChild(content); root.shadow.appendChild(wrapper);
 
     requestAnimationFrame(function() { wrapper.style.transform = 'translateX(0)'; });
 
@@ -131,7 +131,7 @@ export function generateGMEUiRuntime(scriptId: string): string {
       footer.appendChild(cancelBtn); footer.appendChild(okBtn);
       box.appendChild(header); box.appendChild(body); box.appendChild(footer);
       overlay.appendChild(box);
-      root.el.appendChild(overlay);
+      root.shadow.appendChild(overlay);
     });
   };
 
@@ -145,7 +145,7 @@ export function generateGMEUiRuntime(scriptId: string): string {
     btn.onmouseenter = function() { btn.style.transform = 'scale(1.1)'; };
     btn.onmouseleave = function() { btn.style.transform = 'scale(1)'; };
     btn.onclick = options.onClick || function() {};
-    root.el.appendChild(btn);
+    root.shadow.appendChild(btn);
     return { remove: function() { btn.remove(); delete _uiRoots.fab; } };
   };
 
@@ -204,7 +204,8 @@ export function generateGMEUiRuntime(scriptId: string): string {
       okBtn.style.cssText = 'padding:6px 14px;border:none;border-radius:6px;background:var(--gme-accent);color:#fff;cursor:pointer;font-size:12px';
       footer.appendChild(cancelBtn); footer.appendChild(okBtn);
       box.appendChild(header); box.appendChild(body); box.appendChild(footer);
-      overlay.appendChild(box); root.el.appendChild(overlay);
+      overlay.appendChild(box);
+      root.shadow.appendChild(overlay);
     });
   };
 

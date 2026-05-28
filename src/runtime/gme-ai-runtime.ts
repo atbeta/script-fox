@@ -19,9 +19,7 @@ export function generateGMEAIRuntime(scriptId: string): string {
         }
       } catch(_) {}
     }
-        } catch(_) {}
-      }
-      window.addEventListener('message', handler);
+    window.addEventListener('message', handler);
       window.postMessage(JSON.stringify({
         ns: '__sf__',
         direction: 'request',

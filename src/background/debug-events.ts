@@ -12,7 +12,23 @@ export interface ScriptRunEvent {
 }
 
 const MAX_EVENTS = 200;
-const events: ScriptRunEvent[] = [];
+const STORAGE_KEY = 'sf_debug_events';
+let events: ScriptRunEvent[] = [];
+
+async function persist() {
+  try {
+    await chrome.storage.local.set({ [STORAGE_KEY]: events });
+  } catch {}
+}
+
+async function loadPersisted() {
+  try {
+    const stored = (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY];
+    if (Array.isArray(stored)) events = stored.slice(-MAX_EVENTS);
+  } catch {}
+}
+
+loadPersisted();
 
 export function addDebugEvent(
   scriptId: string,
@@ -38,10 +54,8 @@ export function addDebugEvent(
   };
 
   events.push(event);
-
-  if (events.length > MAX_EVENTS) {
-    events.splice(0, events.length - MAX_EVENTS);
-  }
+  if (events.length > MAX_EVENTS) events.splice(0, events.length - MAX_EVENTS);
+  persist();
 }
 
 export function getDebugEvents(scriptId?: string, limit?: number): ScriptRunEvent[] {
