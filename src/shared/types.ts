@@ -127,7 +127,9 @@ export interface DebugClearRequest {
 
 export interface AIAnalyzeRequest {
   type: 'ai:analyze';
+  action: 'safety' | 'explain' | 'fix' | 'gen-meta' | 'convert-tm';
   code: string;
+  context?: string;
 }
 
 export interface GMNotificationRequest {

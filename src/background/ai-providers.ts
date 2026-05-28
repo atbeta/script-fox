@@ -1,4 +1,6 @@
 export type AIProviderType = 'chrome-builtin' | 'openai' | 'anthropic' | 'custom';
+import type { ScriptMeta } from '../shared/types';
+import { buildAIPrompt } from './ai-prompts';
 
 export interface AIProvider {
   name: string;
@@ -188,27 +190,16 @@ export function getAIConfigStatus(): { chromeAI: boolean; openai: boolean; anthr
   };
 }
 
-/* ── Script Safety Analysis ── */
-const SAFETY_PROMPT = `Analyze this userscript for safety and potential risks. Consider:
-1. Network access (@connect patterns)
-2. Page permissions (@match/@include scope)
-3. GM API usage (which APIs are requested)
-4. Suspicious patterns (eval, innerHTML, document.write)
-5. Privacy concerns (data exfiltration)
-6. Obfuscated code detection
-
-Output in this format:
-**Risk Level:** (Low/Medium/High)
-**Summary:** (1-2 sentence summary of what the script does)
-**Permissions Used:** (list of APIs and their risk)
-**Suspicious Patterns:** (any concerns found)
-**Recommendation:** (install or caution)`;
-
-export async function analyzeScriptSafety(scriptCode: string): Promise<string> {
+export async function analyzeScript(action: string, code: string, context?: { meta?: ScriptMeta; runEvents?: string; currentUrl?: string }): Promise<string> {
   const provider = await getAIProvider();
   if (!provider) throw new Error('No AI provider available. Configure OpenAI/Anthropic API key in Settings, or enable Chrome AI.');
 
-  const truncated = scriptCode.length > 8000 ? scriptCode.substring(0, 8000) + '\n...(truncated)' : scriptCode;
+  const { system, user } = buildAIPrompt(action, {
+    code,
+    meta: context?.meta,
+    runEvents: context?.runEvents,
+    currentUrl: context?.currentUrl,
+  });
 
-  return provider.prompt(SAFETY_PROMPT, `Analyze this userscript:\n\`\`\`javascript\n${truncated}\n\`\`\``);
+  return provider.prompt(system, user);
 }

@@ -217,6 +217,7 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
   if (!script) { onClose(); return null; }
   const code = useSignal(script.code), saveError = useSignal(''), saveSuccess = useSignal(''), saving = useSignal(false);
   const aiResult = useSignal(''), aiLoading = useSignal(false), aiError = useSignal('');
+  const aiAction = useSignal<'safety' | 'explain' | 'fix' | 'gen-meta' | 'convert-tm'>('safety');
   const showMeta = useSignal(false);
   const showActivity = useSignal(false);
   return (
@@ -256,20 +257,30 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
       </div>
 
       <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
+        <select
+          value={aiAction.value}
+          onChange={(e) => (aiAction.value = (e.target as HTMLSelectElement).value as any)}
+          style={{ fontSize: 12, padding: '5px 8px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border-subtle)', background: 'var(--color-surface-2)', color: 'var(--color-text)' }}>
+          <option value="safety">Safety Check</option>
+          <option value="explain">Explain Code</option>
+          <option value="fix">Fix Errors</option>
+          <option value="gen-meta">Generate Metadata</option>
+          <option value="convert-tm">Convert TM Script</option>
+        </select>
         <button
-          class="btn btn-secondary"
-          style={{ fontSize: 12 }}
+          class="btn btn-primary"
+          style={{ fontSize: 12, padding: '5px 14px' }}
           disabled={aiLoading.value}
           onClick={async () => {
             aiLoading.value = true; aiResult.value = ''; aiError.value = '';
             try {
-              const res = await sendMessage<string>({ type: 'ai:analyze', code: code.value });
+              const res = await sendMessage<string>({ type: 'ai:analyze', action: aiAction.value, code: code.value });
               if (res.success && res.data) aiResult.value = res.data;
               else aiError.value = res.error || 'Analysis failed';
             } catch (e) { aiError.value = (e as Error).message; }
             aiLoading.value = false;
           }}>
-          {aiLoading.value ? 'Analyzing...' : 'AI Review'}
+          {aiLoading.value ? 'Thinking...' : 'Run AI'}
         </button>
         <div style={{ flex: 1 }} />
         <button class="btn btn-secondary" onClick={onClose}>Cancel</button>
@@ -277,7 +288,7 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
       </div>
 
       {aiResult.value && (
-        <div style={{ marginTop: 12, padding: 12, background: 'var(--color-surface-3)', borderRadius: 'var(--radius-sm)', fontSize: 12, lineHeight: 1.7, whiteSpace: 'pre-wrap', color: 'var(--color-text-secondary)', maxHeight: 200, overflow: 'auto' }}>
+        <div style={{ marginTop: 12, padding: 14, background: 'var(--color-surface-2)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border-subtle)', fontSize: 12, lineHeight: 1.7, whiteSpace: 'pre-wrap', color: 'var(--color-text-secondary)', maxHeight: 240, overflow: 'auto' }}>
           {aiResult.value}
         </div>
       )}

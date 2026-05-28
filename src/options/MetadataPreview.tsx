@@ -97,7 +97,7 @@ export function MetadataPreview({ meta, warnings, hasBlock, existingScript, scri
               onClick={async () => {
                 aiLoading.value = true; aiResult.value = ''; aiError.value = '';
                 try {
-                  const res = await sendMessage<string>({ type: 'ai:analyze', code: scriptCode });
+                  const res = await sendMessage<string>({ type: 'ai:analyze', action: 'safety', code: scriptCode });
                   if (res.success && res.data) aiResult.value = res.data;
                   else aiError.value = res.error || 'Analysis failed';
                 } catch (e) { aiError.value = (e as Error).message; }
