@@ -111,6 +111,27 @@ describe('matchScripts', () => {
     });
   });
 
+  describe('userExcludes (per-site pause)', () => {
+    it('excludes URLs matching userExcludes even when meta matches', () => {
+      const script = makeScript({ match: ['*://*/*'] });
+      script.userExcludes = ['*://*.example.com/*'];
+      expect(matchScripts('https://example.com/page', [script])).toHaveLength(0);
+      expect(matchScripts('https://other.com/page', [script])).toHaveLength(1);
+    });
+
+    it('scripts without userExcludes are unaffected', () => {
+      const script = makeScript({ match: ['*://*/*'] });
+      expect(matchScripts('https://example.com/page', [script])).toHaveLength(1);
+    });
+
+    it('exact-host userExclude does not affect other hosts', () => {
+      const script = makeScript({ match: ['*://*/*'] });
+      script.userExcludes = ['*://example.com/*'];
+      expect(matchScripts('https://example.com/page', [script])).toHaveLength(0);
+      expect(matchScripts('https://sub.example.com/page', [script])).toHaveLength(1);
+    });
+  });
+
   describe('disabled scripts', () => {
     it('matches disabled scripts by pattern (filtering is caller responsibility)', () => {
       const scripts = [

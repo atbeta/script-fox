@@ -1427,3 +1427,42 @@ input[readonly] {
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
+
+/* ── Popup site controls ── */
+.popup-row__site-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-faint);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--duration-fast), color var(--duration-fast), background var(--duration-fast);
+  flex-shrink: 0;
+  padding: 0;
+}
+.popup-row:hover .popup-row__site-btn {
+  opacity: 1;
+}
+.popup-row__site-btn:hover {
+  color: var(--color-warning);
+  background: var(--color-surface-inset);
+}
+.popup-row__resume-btn {
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-inset);
+  color: var(--color-accent);
+  font-size: var(--font-xs);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color var(--duration-fast);
+}
+.popup-row__resume-btn:hover {
+  border-color: var(--color-accent);
+}

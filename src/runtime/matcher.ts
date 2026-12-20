@@ -13,6 +13,12 @@ function doesScriptMatch(url: string, script: StoredScript): boolean {
     }
   }
 
+  for (const pattern of script.userExcludes || []) {
+    if (matchesPattern(url, pattern)) {
+      return false;
+    }
+  }
+
   if (meta.match.length > 0) {
     for (const pattern of meta.match) {
       if (matchesPattern(url, pattern)) {

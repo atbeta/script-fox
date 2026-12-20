@@ -150,6 +150,15 @@ export async function updateScript(scriptId: string, code: string): Promise<Stor
   }
 }
 
+export async function refreshRegistration(script: StoredScript): Promise<void> {
+  try {
+    await unregisterUserScript(script.id);
+  } catch { /* not registered — fine */ }
+  if (script.enabled) {
+    await registerUserScript(script);
+  }
+}
+
 export async function unregisterScript(scriptId: string): Promise<void> {
   await deleteScriptFromStorage(scriptId);
   await unregisterUserScript(scriptId);
@@ -221,10 +230,13 @@ async function registerUserScript(script: StoredScript): Promise<void> {
     const world = determineWorld(script.meta.grant);
     const requireCode = await fetchRequiredScripts(script);
 
+    const excludeMatches = buildExcludePatterns(script);
+
     await userScripts.register([
       {
         id: script.id,
         matches,
+        excludeMatches: excludeMatches.length > 0 ? excludeMatches : undefined,
         runAt: convertRunAt(script.meta.runAt),
         world,
         js: [
@@ -288,6 +300,14 @@ function buildMatchPatterns(meta: StoredScript['meta']): string[] {
   }
 
   return [...new Set(patterns)];
+}
+
+function buildExcludePatterns(script: StoredScript): string[] {
+  const raw = [...(script.meta.exclude || []), ...(script.userExcludes || [])];
+  // only structured match patterns are valid for the userScripts API;
+  // regex/glob excludes are enforced by the matcher in fallback mode only
+  const valid = raw.filter((p) => /^[A-Za-z*]+:\/\/[^/]*\/.+$/.test(p) || p === '<all_urls>');
+  return [...new Set(valid)];
 }
 
 function convertRunAt(runAt: ScriptMeta['runAt']): 'document_start' | 'document_end' | 'document_idle' {

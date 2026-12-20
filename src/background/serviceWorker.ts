@@ -1,5 +1,5 @@
-import { registerScript, unregisterScript, toggleScript, restoreAllScripts, updateScript, wrapScriptCode, fetchRequiredScripts } from './registry';
-import { loadAllScripts, getGMValues, setGMValue, deleteGMValue, listGMKeys, saveSettingsSchema, getSettingsSchema } from '../shared/storage';
+import { registerScript, unregisterScript, toggleScript, restoreAllScripts, updateScript, wrapScriptCode, fetchRequiredScripts, refreshRegistration } from './registry';
+import { loadAllScripts, saveScript, getGMValues, setGMValue, deleteGMValue, listGMKeys, saveSettingsSchema, getSettingsSchema } from '../shared/storage';
 import { matchScripts } from '../runtime/matcher';
 import { setupUpdateChecker } from './update-checker';
 import { exportScriptsAsJSON, importScriptsFromJSON } from './io';
@@ -71,15 +71,34 @@ async function handleMessage(
 
       case 'get:tab-scripts': {
         const allScripts = await loadAllScripts();
-        const matched = matchScripts(message.url, allScripts);
-        const result: RuntimeScript[] = matched
-          .map((s) => ({
+        // include scripts paused on this site (flagged), so the popup can offer re-enabling
+        const withoutUserExcludes = matchScripts(message.url, allScripts.map((s) => ({ ...s, userExcludes: undefined })));
+        const result: RuntimeScript[] = withoutUserExcludes.map((s) => {
+          const real = allScripts.find((x) => x.id === s.id)!;
+          const stillMatches = matchScripts(message.url, [real]).length > 0;
+          return {
             id: s.id,
             name: s.name,
             meta: s.meta,
             enabled: s.enabled,
-          }));
+            siteExcluded: !stillMatches,
+          };
+        });
         return { success: true, data: result };
+      }
+
+      case 'site:set-excluded': {
+        const scripts = await loadAllScripts();
+        const script = scripts.find((sc) => sc.id === message.scriptId);
+        if (!script) return { success: false, error: 'script not found' };
+        const list = new Set(script.userExcludes || []);
+        if (message.excluded) list.add(message.pattern);
+        else list.delete(message.pattern);
+        script.userExcludes = [...list];
+        script.updatedAt = Date.now();
+        await saveScript(script);
+        await refreshRegistration(script);
+        return { success: true };
       }
 
       case 'gme:define-settings': {

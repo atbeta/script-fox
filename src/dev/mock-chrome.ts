@@ -37,6 +37,8 @@ function makeScript(
   };
 }
 
+const gmStore: Record<string, Record<string, unknown>> = {};
+
 const demoScripts: StoredScript[] = [
   makeScript(
     'demo-bilibili',
@@ -176,8 +178,47 @@ async function routeMessage(message: any): Promise<BackgroundResponse> {
       return ok(demoScripts.map((s) => ({ ...s })));
 
     case 'get:tab-scripts': {
-      const matched = matchScripts(activeTab.url, demoScripts as any);
-      return ok(matched.map((s) => ({ id: s.id, name: s.name, meta: s.meta, enabled: s.enabled })));
+      const withoutUserExcludes = matchScripts(activeTab.url, demoScripts.map((x) => ({ ...x, userExcludes: undefined })) as any);
+      return ok(withoutUserExcludes.map((s) => {
+        const real = demoScripts.find((x) => x.id === s.id)!;
+        const stillMatches = matchScripts(activeTab.url, [real as any]).length > 0;
+        return { id: s.id, name: s.name, meta: s.meta, enabled: s.enabled, siteExcluded: !stillMatches };
+      }));
+    }
+
+    case 'site:set-excluded': {
+      const s = demoScripts.find((x) => x.id === message.scriptId);
+      if (s) {
+        const list = new Set(s.userExcludes || []);
+        if (message.excluded) list.add(message.pattern);
+        else list.delete(message.pattern);
+        s.userExcludes = [...list];
+      }
+      return ok();
+    }
+
+    case 'gm:get': {
+      const vals = gmStore[message.scriptId] || {};
+      return { success: true, key: message.key, value: vals[message.key as string] };
+    }
+
+    case 'gm:set': {
+      if (!gmStore[message.scriptId]) gmStore[message.scriptId] = {};
+      gmStore[message.scriptId][message.key as string] = message.value;
+      return ok();
+    }
+
+    case 'gme:get-settings-schema': {
+      // harness demo: pretend the first script declares settings
+      if (demoScripts[0] && message.scriptId === demoScripts[0].id) {
+        return ok({
+          enabled: { type: 'boolean', label: 'Show banner', default: true },
+          text: { type: 'text', label: 'Banner text', default: 'Hello from GME_settings!' },
+          position: { type: 'select', label: 'Position', default: 'top', options: [{ value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }] },
+          fontScale: { type: 'number', label: 'Font scale', default: 1, min: 0.5, max: 2, step: 0.1 },
+        });
+      }
+      return ok(null);
     }
 
     case 'toggle:script': {

@@ -42,6 +42,8 @@ export interface RuntimeScript {
   name: string;
   meta: ScriptMeta;
   enabled: boolean;
+  /** true when the script would match this page but is paused here via userExcludes */
+  siteExcluded?: boolean;
 }
 
 export type GMESettingType = 'boolean' | 'number' | 'text' | 'select' | 'color';

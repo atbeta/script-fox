@@ -10,6 +10,7 @@ interface MenuCommand {
   commandName: string;
 }
 
+let currentFullUrl = '';
 const scripts = signal<RuntimeScript[]>([]);
 const menuCommands = signal<MenuCommand[]>([]);
 const error = signal('');
@@ -28,6 +29,7 @@ async function loadTabData() {
     }
 
     currentTabId = tab.id;
+    currentFullUrl = tab.url;
     try { currentUrl.value = new URL(tab.url).hostname; } catch { currentUrl.value = tab.url; }
 
     const [scriptsRes, commandsRes] = await Promise.all([
@@ -43,6 +45,25 @@ async function loadTabData() {
   } finally {
     loading.value = false;
   }
+}
+
+function sitePattern(): string {
+  try {
+    const host = new URL(currentFullUrl).hostname;
+    // strip leading www. so the pause covers bare domain + subdomains
+    const bare = host.replace(/^www\./, '');
+    return bare === host ? `*://${host}/*` : `*://*.${bare}/*`;
+  } catch {
+    return '*://*/*';
+  }
+}
+
+async function setSiteExcluded(scriptId: string, excluded: boolean) {
+  const pattern = sitePattern();
+  const prev = scripts.value.find(s => s.id === scriptId);
+  if (prev) prev.siteExcluded = excluded;
+  scripts.value = [...scripts.value];
+  await sendMessage({ type: 'site:set-excluded', scriptId, pattern, excluded });
 }
 
 async function toggleScript(scriptId: string, enabled: boolean) {
@@ -114,7 +135,7 @@ export function Popup() {
             </div>
 
             <div class="popup-group">
-              {scripts.value.map((script) => (
+              {scripts.value.filter(sc => !sc.siteExcluded).map((script) => (
                 <div key={script.id} class={`popup-row ${script.enabled ? '' : 'popup-row--disabled'}`}>
                   <div class="popup-row__info popup-row__info--link"
                     role="link" tabIndex={0}
@@ -124,6 +145,11 @@ export function Popup() {
                     <span class="popup-row__name">{script.name}</span>
                     {script.meta.version && <span class="popup-row__ver">v{script.meta.version}</span>}
                   </div>
+                  <button type="button" class="popup-row__site-btn"
+                    aria-label={t('popup.pauseHere')} title={t('popup.pauseHere')}
+                    onClick={() => setSiteExcluded(script.id, true)}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                  </button>
                   <div
                     class={`toggle ${script.enabled ? 'active' : ''}`}
                     role="switch"
@@ -134,6 +160,26 @@ export function Popup() {
                 </div>
               ))}
             </div>
+
+            {scripts.value.some(sc => sc.siteExcluded) && (
+              <>
+                <div class="popup-section-label">{t('popup.pausedHere')}</div>
+                <div class="popup-group">
+                  {scripts.value.filter(sc => sc.siteExcluded).map((script) => (
+                    <div key={script.id} class="popup-row popup-row--disabled">
+                      <div class="popup-row__info">
+                        <span class="popup-row__name">{script.name}</span>
+                        {script.meta.version && <span class="popup-row__ver">v{script.meta.version}</span>}
+                      </div>
+                      <button type="button" class="popup-row__resume-btn"
+                        onClick={() => setSiteExcluded(script.id, false)}>
+                        {t('popup.resumeHere')}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
 
             {menuCommands.value.length > 0 && (
               <>

@@ -220,6 +220,53 @@ try {
     check('live update: banner re-rendered with new text', banner2 === 'live-updated', String(banner2));
 
     await opts2.close();
+
+    // ── per-site control: pause → no injection, resume → injection ──
+    const probeId = installed && installed.data && installed.data.id;
+    const opts3 = await ctx.newPage();
+    await opts3.goto(`chrome-extension://${extId}/options/index.html`);
+    await opts3.waitForTimeout(1200);
+
+    // confirm probe currently injects
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForTimeout(1200);
+    const before = await page.evaluate(() => !!document.getElementById('sfinject-marker'));
+
+    // pause on this site
+    await opts3.evaluate(async (sid) => {
+      return await new Promise((res) => {
+        chrome.runtime.sendMessage({ type: 'site:set-excluded', scriptId: sid, pattern: '*://127.0.0.1/*', excluded: true }, (r) => res(r));
+      });
+    }, probeId);
+    await page.waitForTimeout(300);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForTimeout(1200);
+    const paused = await page.evaluate(() => !document.getElementById('sfinject-marker'));
+    check('site pause stops injection', before && paused, `before=${before} paused=${paused}`);
+
+    // get:tab-scripts should still list it with siteExcluded flag
+    const tabList = await opts3.evaluate(async (url) => {
+      return await new Promise((res) => {
+        chrome.runtime.sendMessage({ type: 'get:tab-scripts', tabId: 0, url }, (r) => res(r));
+      });
+    }, targetUrl);
+    const probeEntry = tabList && tabList.data && tabList.data.find((x) => x.id === probeId);
+    check('paused script still listed with siteExcluded flag', !!(probeEntry && probeEntry.siteExcluded === true),
+      JSON.stringify(probeEntry && probeEntry.siteExcluded));
+
+    // resume
+    await opts3.evaluate(async (sid) => {
+      return await new Promise((res) => {
+        chrome.runtime.sendMessage({ type: 'site:set-excluded', scriptId: sid, pattern: '*://127.0.0.1/*', excluded: false }, (r) => res(r));
+      });
+    }, probeId);
+    await page.waitForTimeout(300);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForTimeout(1200);
+    const resumed = await page.evaluate(() => !!document.getElementById('sfinject-marker'));
+    check('site resume restores injection', resumed);
+
+    await opts3.close();
     await page.close();
 
     // 4. popup renders
