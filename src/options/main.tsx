@@ -59,7 +59,12 @@ async function loadScripts() {
 }
 
 function Dashboard() {
-  useEffect(() => { void initLocale(); void initTheme(); loadScripts(); }, []);
+  useEffect(() => {
+    void initLocale(); void initTheme(); loadScripts();
+    if (location.hash === '#install') route.value = 'install';
+    else if (location.hash === '#settings') route.value = 'settings';
+    else if (location.hash.startsWith('#edit-')) editingScriptId.value = location.hash.slice(6);
+  }, []);
   void locale.value;
 
   const items: Array<{ key: typeof route.value; labelKey: string; icon: any }> = [
@@ -259,7 +264,9 @@ function ScriptCard({ script: s, onEdit, onRefresh }: { script: StoredScript; on
         )}
       </div>
       <div class="script-card__meta">
-        {s.meta.match.length > 0 && <span class="badge badge-info">{domainLabel(s.meta.match)}</span>}
+        {s.meta.match.length > 0 && (
+          <span class="badge badge-info" title={s.meta.match.join('\n')}>{domainLabel(s.meta.match)}</span>
+        )}
         {apiCount > 0 && <span class="badge badge-neutral">{t('script.apiCount', { count: apiCount })}</span>}
       </div>
       <div class="script-card__actions">

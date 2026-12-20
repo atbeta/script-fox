@@ -31,6 +31,7 @@ const STRINGS: Record<string, Record<Locale, string>> = {
   'script.apiCount': { en: '{count} APIs', zh: '{count} 个 API' },
   'script.allSites': { en: 'All sites', zh: '所有网站' },
   'script.commands': { en: 'Script Commands', zh: '脚本命令' },
+  'popup.findScripts': { en: 'Find scripts', zh: '查找脚本' },
   'script.toggle': { en: 'Toggle {name}', zh: '切换 {name}' },
   'script.moreActions': { en: 'More actions', zh: '更多操作' },
 

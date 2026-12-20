@@ -152,7 +152,18 @@ function storageGet(keys?: string | string[] | Record<string, unknown> | null): 
 
 /* ── Message router ── */
 
-const activeTab = { id: 7, url: 'https://github.com/atbeta/script-fox/pull/42/files', active: true };
+/* Scenario overrides via query params:
+   ?tab=example.com/x   — active tab url (default: github PR page)
+   ?scripts=0           — start with zero scripts installed        */
+const params = new URLSearchParams(location.search);
+const tabParam = params.get('tab');
+if (params.get('scripts') === '0') demoScripts.splice(0, demoScripts.length);
+
+const activeTab = {
+  id: 7,
+  url: tabParam ? `https://${tabParam}` : 'https://github.com/atbeta/script-fox/pull/42/files',
+  active: true,
+};
 
 function ok<T>(data?: T): BackgroundResponse<T> {
   return { success: true, data };
@@ -237,11 +248,15 @@ async function routeMessage(message: any): Promise<BackgroundResponse> {
     case 'import:scripts':
       return ok({ imported: 2, skipped: 1 });
 
-    case 'get:menu-commands':
-      return ok([
+    case 'get:menu-commands': {
+      // Commands only exist for enabled scripts matching the active tab
+      const matched = new Set(matchScripts(activeTab.url, demoScripts as any).filter((s) => s.enabled).map((s) => s.id));
+      const all = [
         { scriptId: 'demo-github-filter', scriptName: 'GitHub PR File Filter', commandName: 'Collapse generated files' },
         { scriptId: 'demo-video-speed', scriptName: 'HTML5 Video Speed Control', commandName: 'Reset speed to 1.0×' },
-      ]);
+      ];
+      return ok(all.filter((c) => matched.has(c.scriptId)));
+    }
 
     case 'trigger:menu-command':
       return ok();
