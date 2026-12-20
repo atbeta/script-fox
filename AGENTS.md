@@ -18,4 +18,5 @@ MV3 userscript manager extension (Chrome/Edge + Firefox build). Preact + Signals
 
 - `--load-extension` is ignored by branded Chrome 137+; e2e uses Chrome for Testing via playwright. System Chrome cannot be automated for extension testing.
 - `chrome.userScripts` API is gated behind the per-extension user-scripts toggle; when unavailable the bootstrap content-script fallback drives injection (service worker matches + executeScript with sender tab/frame).
+- Dev machines may point npm at a tailnet-only mirror via global npmrc — the project `.npmrc` pins registry.npmjs.org so lockfiles stay CI-reachable. If `npm ci` fails in CI with ETIMEDOUT to a 100.64.x.x address, the lockfile was re-poisoned; rewrite the tarball host to registry.npmjs.org.
 - Matching follows chrome match-pattern semantics (ports ignored, `*.x` includes bare x, path covers query) — see src/runtime/matcher.ts.
