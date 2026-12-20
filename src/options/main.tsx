@@ -29,6 +29,9 @@ const route = signal<'scripts' | 'install' | 'settings'>('scripts');
 const editingScriptId = signal<string | null>(null);
 const searchQuery = signal('');
 const filterStatus = signal<'all' | 'enabled' | 'disabled'>('all');
+type SortKey = 'name' | 'updated' | 'installed';
+const sortBy = signal<SortKey>('name');
+const SORT_KEY = 'sf_sort';
 const deleteTarget = signal<StoredScript | null>(null);
 const confirmDialog = signal<{
   title: string; message: string; danger?: boolean; onConfirm: () => void | Promise<void>;
@@ -43,11 +46,29 @@ const filteredScripts = computed(() => {
   let list = scripts.value;
   if (filterStatus.value === 'enabled') list = list.filter(s => s.enabled);
   if (filterStatus.value === 'disabled') list = list.filter(s => !s.enabled);
-  if (!q) return list;
-  return list.filter(s =>
-    s.name.toLowerCase().includes(q) || (s.meta.description || '').toLowerCase().includes(q) || s.meta.namespace?.toLowerCase().includes(q)
-  );
+  if (q) {
+    list = list.filter(s =>
+      s.name.toLowerCase().includes(q) || (s.meta.description || '').toLowerCase().includes(q) || s.meta.namespace?.toLowerCase().includes(q)
+    );
+  }
+  const sorted = [...list];
+  if (sortBy.value === 'name') sorted.sort((a, b) => a.name.localeCompare(b.name));
+  else if (sortBy.value === 'updated') sorted.sort((a, b) => b.updatedAt - a.updatedAt);
+  else if (sortBy.value === 'installed') sorted.sort((a, b) => b.installedAt - a.installedAt);
+  return sorted;
 });
+
+async function initSortPreference() {
+  try {
+    const stored = (await chrome.storage.local.get(SORT_KEY))[SORT_KEY] as SortKey | undefined;
+    if (stored === 'name' || stored === 'updated' || stored === 'installed') sortBy.value = stored;
+  } catch {}
+}
+
+async function changeSort(next: SortKey) {
+  sortBy.value = next;
+  try { await chrome.storage.local.set({ [SORT_KEY]: next }); } catch {}
+}
 
 async function loadScripts() {
   try {
@@ -61,6 +82,7 @@ async function loadScripts() {
 function Dashboard() {
   useEffect(() => {
     void initLocale(); void initTheme(); loadScripts();
+    void initSortPreference();
     if (location.hash === '#install') route.value = 'install';
     else if (location.hash === '#settings') route.value = 'settings';
     else if (location.hash.startsWith('#edit-')) editingScriptId.value = location.hash.slice(6);
@@ -97,7 +119,7 @@ function Dashboard() {
           editingScriptId.value ? (
             <EditorPage key={editingScriptId.value} scriptId={editingScriptId.value} scripts={scripts.value} onClose={() => { editingScriptId.value = null; loadScripts(); }} />
           ) : (
-            <ScriptsPage scripts={filteredScripts.value} loading={loading.value} error={error.value} searchQuery={searchQuery.value} filterStatus={filterStatus.value} onSearch={(q) => (searchQuery.value = q)} onFilter={(f) => (filterStatus.value = f)} onEdit={(id) => (editingScriptId.value = id)} onRefresh={loadScripts} onGoToInstall={() => (route.value = 'install')} />
+            <ScriptsPage scripts={filteredScripts.value} loading={loading.value} error={error.value} searchQuery={searchQuery.value} filterStatus={filterStatus.value} onSearch={(q) => (searchQuery.value = q)} onFilter={(f) => (filterStatus.value = f)} onEdit={(id) => (editingScriptId.value = id)} onRefresh={loadScripts} onGoToInstall={() => (route.value = 'install')} sortBy={sortBy.value} onSort={(s) => void changeSort(s)} />
           )
         )}
         {route.value === 'install' && <InstallPage key={locale.value} onInstalled={loadScripts} />}
@@ -148,10 +170,11 @@ function domainLabel(match: string[]): string {
 }
 
 /* ── Scripts Page ── */
-function ScriptsPage({ scripts: list, loading: ld, error: err, searchQuery: sq, filterStatus: fs, onSearch, onFilter, onEdit, onRefresh, onGoToInstall }: {
+function ScriptsPage({ scripts: list, loading: ld, error: err, searchQuery: sq, filterStatus: fs, onSearch, onFilter, onEdit, onRefresh, onGoToInstall, sortBy: sb, onSort }: {
   scripts: StoredScript[]; loading: boolean; error: string; searchQuery: string; filterStatus: string;
   onSearch: (q: string) => void; onFilter: (f: 'all' | 'enabled' | 'disabled') => void;
   onEdit: (id: string) => void; onRefresh: () => void; onGoToInstall: () => void;
+  sortBy: SortKey; onSort: (s: SortKey) => void;
 }) {
   void locale.value;
   return (
@@ -207,6 +230,12 @@ function ScriptsPage({ scripts: list, loading: ld, error: err, searchQuery: sq, 
               onClick={() => onFilter(f)}>{icon}</button>
           ))}
         </div>
+        <select class="sort-select" value={sb} aria-label={t('scripts.sortGroup')} title={t('scripts.sortGroup')}
+          onChange={(e) => onSort((e.target as HTMLSelectElement).value as SortKey)}>
+          <option value="name">{t('scripts.sortName')}</option>
+          <option value="updated">{t('scripts.sortUpdated')}</option>
+          <option value="installed">{t('scripts.sortInstalled')}</option>
+        </select>
       </div>
       {ld ? <div class="loading-placeholder loading-block">{t('scripts.loading')}</div>
       : err ? <div class="alert alert--danger">{err}</div>
@@ -221,7 +250,7 @@ function ScriptsPage({ scripts: list, loading: ld, error: err, searchQuery: sq, 
             <div>
               <svg class="empty-state__icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
               <h2 class="empty-state__title">{t('scripts.welcomeTitle')}</h2>
-              <p class="text-secondary section-desc" style={{ maxWidth: 280, margin: '0 auto' }}>{t('scripts.welcomeDesc')}</p>
+              <p class="text-secondary section-desc welcome-desc">{t('scripts.welcomeDesc')}</p>
               <button type="button" class="btn btn-primary" onClick={onGoToInstall}>{t('scripts.installBtn')}</button>
             </div>
           )}
@@ -407,7 +436,7 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
             {aiLoading.value ? t('editor.thinking') : t('editor.runAi')}
           </button>
         </div>
-        <div style={{ flex: 1 }} />
+        <div class="flex-1" />
         <button type="button" class="btn btn-ghost btn-sm" onClick={onClose}>
           {t('editor.close')}
         </button>
@@ -492,7 +521,7 @@ function SettingsPage() {
         <div class="settings-section">
           <h3 class="panel-card__title">{t('settings.language')}</h3>
           <p class="text-muted section-desc">{t('settings.languageDesc')}</p>
-          <select value={localePreference.value} style={{ maxWidth: 280 }}
+          <select value={localePreference.value} class="input-constrain"
             onChange={async (e) => {
               await setLocalePreference((e.target as HTMLSelectElement).value as LocalePreference);
             }}>
@@ -526,9 +555,9 @@ function SettingsPage() {
             onDragLeave={() => (dragOver.value = false)}
             onDrop={async (e) => { e.preventDefault(); dragOver.value = false; const file = e.dataTransfer?.files?.[0]; if (file) await importJsonFile(file); }}
             onClick={() => document.getElementById('sf-import-file')?.click()}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="1.8" stroke-linecap="round" style={{ marginBottom: 8, opacity: 0.5 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontWeight: 500 }}>{t('settings.importDrop')}</p>
-            <input id="sf-import-file" type="file" accept=".json" style={{ display: 'none' }} onChange={async (e) => { const file = (e.target as HTMLInputElement).files?.[0]; if (file) await importJsonFile(file); }} />
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="1.8" stroke-linecap="round" class="drop-zone__icon"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <p class="drop-zone__label">{t('settings.importDrop')}</p>
+            <input id="sf-import-file" type="file" accept=".json" class="hidden" onChange={async (e) => { const file = (e.target as HTMLInputElement).files?.[0]; if (file) await importJsonFile(file); }} />
           </div>
           {importStatus.value && <p class="alert alert--success mt-section">{importStatus.value}</p>}
           {importError.value && <p class="alert alert--danger mt-section">{importError.value}</p>}
@@ -556,7 +585,7 @@ function SettingsPage() {
           <h3 class="panel-card__title">{t('settings.gist')}</h3>
           <p class="text-muted section-desc">{t('settings.gistDesc')}</p>
           <div class="stack">
-            <input type="password" placeholder={t('settings.gistToken')} id="sf-gist-token" style={{ width: '100%' }} />
+            <input type="password" placeholder={t('settings.gistToken')} id="sf-gist-token" class="w-full" />
             <div class="row">
               <button type="button" class="btn btn-primary btn-sm" onClick={async () => {
                 const token = (document.getElementById('sf-gist-token') as HTMLInputElement)?.value;
@@ -583,7 +612,7 @@ function SettingsPage() {
                   showToast(t('settings.gistError', { message: (e as Error).message }), 'error');
                 }
               }}>{t('settings.gistBackup')}</button>
-              <input type="text" placeholder={t('settings.gistId')} id="sf-gist-id" style={{ flex: 1 }} />
+              <input type="text" placeholder={t('settings.gistId')} id="sf-gist-id" class="flex-1" />
               <button type="button" class="btn btn-secondary btn-sm" onClick={async () => {
                 const gistId = (document.getElementById('sf-gist-id') as HTMLInputElement)?.value;
                 const token = (document.getElementById('sf-gist-token') as HTMLInputElement)?.value;
@@ -616,10 +645,10 @@ function SettingsPage() {
           <p class="text-muted section-desc">{t('settings.aiDesc')}</p>
           <div class="stack">
             <div class="inset-row">
-              <span style={{ fontSize: 13, fontWeight: 500 }}>{t('settings.aiChrome')}</span>
+              <span class="ai-provider__name">{t('settings.aiChrome')}</span>
               <span class="badge badge-info">{t('settings.aiAutoDetect')}</span>
             </div>
-            <details style={{ fontSize: 13 }} onToggle={async (e) => {
+            <details class="ai-provider" onToggle={async (e) => {
               if ((e.target as HTMLDetailsElement).open) {
                 const stored = (await chrome.storage.local.get('sf_ai_config')).sf_ai_config;
                 if (stored?.openai) {
@@ -629,12 +658,12 @@ function SettingsPage() {
                 }
               }
             }}>
-              <summary style={{ cursor: 'pointer', fontWeight: 500, padding: '4px 0' }}>{t('settings.openai')}</summary>
+              <summary class="ai-provider__summary">{t('settings.openai')}</summary>
               <div class="stack mt-section">
                 <input type="password" placeholder={t('settings.openaiKey')} id="sf-openai-key" />
                 <input type="text" placeholder={t('settings.openaiEndpoint')} id="sf-openai-endpoint" />
                 <input type="text" placeholder={t('settings.openaiModel')} id="sf-openai-model" />
-                <button type="button" class="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }}
+                <button type="button" class="btn btn-primary btn-sm btn-self-start"
                   onClick={async () => {
                     const key = (document.getElementById('sf-openai-key') as HTMLInputElement)?.value;
                     if (!key) return;
@@ -646,7 +675,7 @@ function SettingsPage() {
                   }}>{t('common.save')}</button>
               </div>
             </details>
-            <details style={{ fontSize: 13 }} onToggle={async (e) => {
+            <details class="ai-provider" onToggle={async (e) => {
               if ((e.target as HTMLDetailsElement).open) {
                 const stored = (await chrome.storage.local.get('sf_ai_config')).sf_ai_config;
                 if (stored?.anthropic) {
@@ -655,11 +684,11 @@ function SettingsPage() {
                 }
               }
             }}>
-              <summary style={{ cursor: 'pointer', fontWeight: 500, padding: '4px 0' }}>{t('settings.anthropic')}</summary>
+              <summary class="ai-provider__summary">{t('settings.anthropic')}</summary>
               <div class="stack mt-section">
                 <input type="password" placeholder={t('settings.anthropicKey')} id="sf-anthropic-key" />
                 <input type="text" placeholder={t('settings.anthropicModel')} id="sf-anthropic-model" />
-                <button type="button" class="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }}
+                <button type="button" class="btn btn-primary btn-sm btn-self-start"
                   onClick={async () => {
                     const key = (document.getElementById('sf-anthropic-key') as HTMLInputElement)?.value;
                     if (!key) return;
@@ -710,8 +739,8 @@ function InstallPage({ onInstalled }: { onInstalled: () => void }) {
         <p class="text-muted panel-card__desc">{t('install.fromUrlDesc')}</p>
         <div class="row">
           <input type="url" value={url.value} onInput={(e) => { url.value = (e.target as HTMLInputElement).value; urlStatus.value = ''; urlError.value = ''; }}
-            placeholder={t('install.urlPlaceholder')} style={{ flex: 1 }} />
-          <button type="button" class="btn btn-primary" style={{ fontSize: 12 }} disabled={!url.value.trim()} onClick={async () => {
+            placeholder={t('install.urlPlaceholder')} class="flex-1" />
+          <button type="button" class="btn btn-primary" disabled={!url.value.trim()} onClick={async () => {
             urlStatus.value = t('install.fetching'); urlError.value = '';
             try {
               const resp = await fetch(url.value.trim());
@@ -754,12 +783,12 @@ function InstallPage({ onInstalled }: { onInstalled: () => void }) {
         <summary class="collapse-panel__summary">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-accent)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           {t('install.testScripts')}
-          <span class="badge badge-info" style={{ marginLeft: 'auto' }}>{getTestScriptList().length}</span>
+          <span class="badge badge-info ml-auto">{getTestScriptList().length}</span>
         </summary>
         <div class="collapse-panel__body">
           {getTestScriptList().map(ts => (
             <div key={ts.key} class="inset-row">
-              <div><div style={{ fontWeight: 600, fontSize: 12 }}>{ts.name}</div><div class="text-muted">{ts.description}</div></div>
+              <div><div class="test-script__name">{ts.name}</div><div class="text-muted">{ts.description}</div></div>
               <button type="button" class={`btn btn-sm ${testStatus.value[ts.key] === 'installed' ? 'btn-secondary' : 'btn-primary'}`} disabled={testStatus.value[ts.key] === 'installing'}
                 onClick={async () => {
                   const s = getTestScript(ts.key); if (!s) return;
@@ -778,9 +807,14 @@ function InstallPage({ onInstalled }: { onInstalled: () => void }) {
       <div class="panel-card">
         <h3 class="panel-card__title">{t('install.manual')}</h3>
         <p class="text-muted panel-card__desc">{t('install.manualDesc')}</p>
-        <textarea value={code.value} onInput={(e) => { code.value = (e.target as HTMLTextAreaElement).value; installError.value = ''; installSuccess.value = ''; previewData.value = null; }} rows={10}
-          style={{ width: '100%', padding: 14, fontFamily: 'var(--font-mono)', fontSize: 12, borderRadius: 'var(--radius-md)', border: `1px solid ${previewData.value ? 'var(--color-accent)' : 'var(--color-border-subtle)'}`, resize: 'vertical', lineHeight: 1.7 }}
-          placeholder={"// ==UserScript==\n// @name        My Script\n// @match       https://example.com/*\n// ==/UserScript==\n\n(function() {\n  'use strict';\n})();"} />
+        <CodeEditor value={code.value}
+          placeholder={"// ==UserScript==\n// @name        My Script\n// @match       https://example.com/*\n// ==/UserScript==\n\n(function() {\n  'use strict';\n})();"}
+          onChange={(v) => { code.value = v; installError.value = ''; installSuccess.value = ''; previewData.value = null; }}
+          style={{
+            height: 240, overflow: 'hidden', borderRadius: 'var(--radius-md)',
+            border: `1px solid ${previewData.value ? 'var(--color-accent)' : 'var(--color-border-subtle)'}`,
+            boxShadow: 'var(--shadow-xs)',
+          }} />
         {installError.value && <div class="alert alert--danger mt-section">{installError.value}</div>}
         {installSuccess.value && <div class="alert alert--success mt-section">{installSuccess.value}</div>}
         <div class="row mt-section">

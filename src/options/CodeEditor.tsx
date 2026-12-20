@@ -1,5 +1,5 @@
 import { useRef, useEffect } from 'preact/hooks';
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter } from '@codemirror/view';
+import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, placeholder as cmPlaceholder } from '@codemirror/view';
 import { EditorState, Compartment } from '@codemirror/state';
 import { javascript } from '@codemirror/lang-javascript';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
@@ -16,6 +16,7 @@ interface CodeEditorProps {
   onChange?: (value: string) => void;
   readonly?: boolean;
   style?: ComponentProps<'div'>['style'];
+  placeholder?: string;
 }
 
 const EDITOR_THEME = EditorView.theme(
@@ -89,6 +90,10 @@ const EDITOR_THEME = EditorView.theme(
       opacity: '0.6',
       paddingRight: '4px',
     },
+    '.cm-placeholder': {
+      color: 'var(--color-text-muted)',
+      opacity: '0.55',
+    },
     '.cm-completionDetail': {
       color: 'var(--color-text-muted)',
       fontStyle: 'normal',
@@ -120,7 +125,7 @@ const DARK_HIGHLIGHT = HighlightStyle.define([
 
 
 
-export function CodeEditor({ value, onChange, readonly, style }: CodeEditorProps) {
+export function CodeEditor({ value, onChange, readonly, style, placeholder }: CodeEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
@@ -156,6 +161,7 @@ export function CodeEditor({ value, onChange, readonly, style }: CodeEditorProps
           }
         }),
         editableComp.current.of(EditorView.editable.of(!readonly)),
+        ...(placeholder ? [cmPlaceholder(placeholder)] : []),
         EDITOR_THEME,
       ],
     });

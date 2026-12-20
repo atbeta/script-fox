@@ -608,6 +608,14 @@ input[readonly] {
   height: 26px;
   font-size: var(--font-size-sm);
 }
+.sort-select {
+  height: 34px;
+  font-size: var(--font-size-sm);
+  padding: 0 8px;
+  max-width: 130px;
+  background: var(--color-surface-2);
+  flex-shrink: 0;
+}
 .segmented__btn:hover { color: var(--color-text); }
 .segmented__btn.is-active {
   background: var(--color-surface-2);
@@ -1300,4 +1308,36 @@ input[readonly] {
   font-size: 16px;
   line-height: 1;
   opacity: 0.6;
+}
+
+/* ── Utility & semantic classes (migrated from inline styles) ── */
+.flex-1 { flex: 1; }
+.w-full { width: 100%; }
+.hidden { display: none; }
+.ml-auto { margin-left: auto; }
+.input-constrain { max-width: 280px; }
+.btn-self-start { align-self: flex-start; }
+.welcome-desc { max-width: 280px; margin: 0 auto; }
+
+.drop-zone__icon {
+  margin-bottom: 8px;
+  opacity: 0.5;
+}
+.drop-zone__label {
+  font-size: var(--font-size-base);
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.ai-provider { font-size: var(--font-size-base); }
+.ai-provider__name { font-size: var(--font-size-base); font-weight: 500; }
+.ai-provider__summary {
+  cursor: pointer;
+  font-weight: 500;
+  padding: 4px 0;
+}
+
+.test-script__name {
+  font-weight: 600;
+  font-size: var(--font-size-sm);
 }
