@@ -1,3 +1,18 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter-var.woff2') format('woff2') tech('variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono-var.woff2') format('woff2') tech('variations');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   /* Brand — graphite surfaces, indigo accent reserved for key CTAs.
      Accent hues derive from the extension icon gradient (#7C6CF0 → #2898E8). */
@@ -93,8 +108,10 @@
   --layout-card-min-h: 36px;
 }
 
+/* Dark values apply either via OS preference (unless explicitly overridden
+   to light) or via explicit data-theme="dark". */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --color-surface-1: #0c0c0e;
     --color-surface-2: #131315;
     --color-surface-3: #1a1a1d;
@@ -119,6 +136,31 @@
     --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.5);
     --shadow-xl: 0 24px 56px rgba(0, 0, 0, 0.55);
   }
+}
+
+:root[data-theme="dark"] {
+  --color-surface-1: #0c0c0e;
+  --color-surface-2: #131315;
+  --color-surface-3: #1a1a1d;
+  --color-surface-inset: #09090b;
+  --color-border-subtle: rgba(255, 255, 255, 0.06);
+  --color-border-strong: rgba(255, 255, 255, 0.1);
+  --color-text: #ececef;
+  --color-text-secondary: #9a9ea8;
+  --color-text-muted: #656870;
+  --color-accent: #7c72f2;
+  --color-accent-hover: #8b84f5;
+  --color-accent-light: #9d96f6;
+  --color-accent-dark: #34363c;
+  --color-accent-muted: rgba(124, 114, 242, 0.14);
+  --color-accent-glow: rgba(124, 114, 242, 0.4);
+  --color-info: #9a9ea8;
+  --color-info-bg: rgba(255, 255, 255, 0.06);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 24px 56px rgba(0, 0, 0, 0.55);
 }
 
 * {
@@ -516,8 +558,9 @@ input[readonly] {
 }
 
 .segmented {
-  display: flex;
+  display: inline-flex;
   flex-shrink: 0;
+  width: fit-content;
   padding: 2px;
   gap: var(--space-1);
   height: var(--layout-control-h);
@@ -543,6 +586,12 @@ input[readonly] {
   background: transparent;
   transition: all var(--duration-fast) var(--ease-out);
   text-transform: capitalize;
+}
+.segmented__btn--label {
+  width: auto;
+  padding: 0 14px;
+  height: 26px;
+  font-size: var(--font-size-sm);
 }
 .segmented__btn:hover { color: var(--color-text); }
 .segmented__btn.is-active {

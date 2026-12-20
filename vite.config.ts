@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite';
+import pkg from './package.json';
 import preact from '@preact/preset-vite';
 import { resolve } from 'path';
 
 export default defineConfig({
+  define: {
+    __SF_VERSION__: JSON.stringify(pkg.version),
+  },
   plugins: [preact()],
   root: 'src',
   publicDir: '../public',

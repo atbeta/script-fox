@@ -20,6 +20,7 @@ import {
 import { t, locale, initLocale, setLocalePreference, localePreference, tDomainCount, type LocalePreference } from '../shared/i18n';
 import { showToast } from '../shared/toast';
 import { ToastHost } from './Toast';
+import { initTheme, setThemePreference, themePreference, type ThemePreference } from '../shared/theme';
 
 const scripts = signal<StoredScript[]>([]);
 const error = signal('');
@@ -58,7 +59,7 @@ async function loadScripts() {
 }
 
 function Dashboard() {
-  useEffect(() => { void initLocale(); loadScripts(); }, []);
+  useEffect(() => { void initLocale(); void initTheme(); loadScripts(); }, []);
   void locale.value;
 
   const items: Array<{ key: typeof route.value; labelKey: string; icon: any }> = [
@@ -83,7 +84,7 @@ function Dashboard() {
             </button>
           ))}
         </nav>
-        <div class="sidebar-footer">v0.1.0</div>
+        <div class="sidebar-footer">v{__SF_VERSION__}</div>
       </aside>
 
       <main class="main-content">
@@ -467,6 +468,20 @@ function SettingsPage() {
         <h1 class="page-title">{t('settings.title')}</h1>
       </div>
       <div>
+        <div class="settings-section">
+          <h3 class="panel-card__title">{t('settings.theme')}</h3>
+          <p class="text-muted section-desc">{t('settings.themeDesc')}</p>
+          <div class="segmented segmented--labeled" role="group" aria-label={t('settings.theme')}>
+            {(['auto', 'light', 'dark'] as const).map((th) => (
+              <button key={th} type="button"
+                class={`segmented__btn segmented__btn--label ${themePreference.value === th ? 'is-active' : ''}`}
+                aria-pressed={themePreference.value === th}
+                onClick={async () => { await setThemePreference(th as ThemePreference); }}>
+                {t(`settings.theme${th[0].toUpperCase()}${th.slice(1)}`)}
+              </button>
+            ))}
+          </div>
+        </div>
         <div class="settings-section">
           <h3 class="panel-card__title">{t('settings.language')}</h3>
           <p class="text-muted section-desc">{t('settings.languageDesc')}</p>

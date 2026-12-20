@@ -80,6 +80,11 @@ const STRINGS: Record<string, Record<Locale, string>> = {
   'install.pasteRequired': { en: 'Please paste script source', zh: '请粘贴脚本源代码' },
 
   'settings.title': { en: 'Settings', zh: '设置' },
+  'settings.theme': { en: 'Appearance', zh: '外观' },
+  'settings.themeDesc': { en: 'Choose light, dark, or follow your system theme.', zh: '选择浅色、深色或跟随系统主题' },
+  'settings.themeAuto': { en: 'Auto', zh: '自动' },
+  'settings.themeLight': { en: 'Light', zh: '浅色' },
+  'settings.themeDark': { en: 'Dark', zh: '深色' },
   'settings.language': { en: 'Language', zh: '语言' },
   'settings.languageDesc': { en: 'Choose the display language for ScriptFox.', zh: '选择 ScriptFox 的显示语言' },
   'settings.languageAuto': { en: 'System default', zh: '跟随系统' },

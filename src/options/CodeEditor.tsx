@@ -8,6 +8,7 @@ import { tags } from '@lezer/highlight';
 import { searchKeymap } from '@codemirror/search';
 import { autocompletion, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { gmCompletions } from './editor/completions';
+import { isDarkMode } from '../shared/theme';
 import type { ComponentProps } from 'preact';
 
 interface CodeEditorProps {
@@ -117,9 +118,7 @@ const DARK_HIGHLIGHT = HighlightStyle.define([
   { tag: tags.invalid, color: '#f85149' },
 ]);
 
-function prefersDark(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-}
+
 
 export function CodeEditor({ value, onChange, readonly, style }: CodeEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -142,7 +141,7 @@ export function CodeEditor({ value, onChange, readonly, style }: CodeEditorProps
         bracketMatching(),
         closeBrackets(),
         indentOnInput(),
-        syntaxHighlighting(prefersDark() ? DARK_HIGHLIGHT : defaultHighlightStyle, { fallback: true }),
+        syntaxHighlighting(isDarkMode() ? DARK_HIGHLIGHT : defaultHighlightStyle, { fallback: true }),
         keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, ...closeBracketsKeymap]),
         javascript(),
         autocompletion({
