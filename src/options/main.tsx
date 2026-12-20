@@ -135,6 +135,12 @@ function Dashboard() {
   );
 }
 
+
+function domainLabel(match: string[]): string {
+  if (match.some(m => m === '*://*/*' || m === '<all_urls>' || m === 'http*://*/*')) return t('script.allSites');
+  return tDomainCount(match.length);
+}
+
 /* ── Scripts Page ── */
 function ScriptsPage({ scripts: list, loading: ld, error: err, searchQuery: sq, filterStatus: fs, onSearch, onFilter, onEdit, onRefresh, onGoToInstall }: {
   scripts: StoredScript[]; loading: boolean; error: string; searchQuery: string; filterStatus: string;
@@ -239,23 +245,21 @@ function ScriptCard({ script: s, onEdit, onRefresh }: { script: StoredScript; on
           onRefresh();
         }}
       />
-      <div class="script-card__body">
-        <span class="script-card__title truncate" title={s.name}>{s.name}</span>
-        <div class="script-card__inline">
-          {s.meta.version && (
-            <>
-              <span class="badge badge-neutral">v{s.meta.version}</span>
-              {(s.meta.description || s.meta.match.length > 0 || apiCount > 0 || !s.enabled) && (
-                <span class="script-card__dot">·</span>
-              )}
-            </>
-          )}
-          {s.meta.description && <span class="script-card__desc" title={s.meta.description}>{s.meta.description}</span>}
-          {s.meta.description && (s.meta.match.length > 0 || apiCount > 0 || !s.enabled) && <span class="script-card__dot">·</span>}
-          {s.meta.match.length > 0 && <span class="badge badge-info">{tDomainCount(s.meta.match.length)}</span>}
-          {apiCount > 0 && <span class="badge badge-neutral">{t('script.apiCount', { count: apiCount })}</span>}
+      <div class="script-card__body" onClick={onEdit} role="button" tabIndex={0}
+        aria-label={t('editor.edit') + ' ' + s.name}
+        onKeyDown={(e) => { if (e.key === 'Enter') onEdit(); }}>
+        <div class="script-card__line1">
+          <span class="script-card__title truncate" title={s.name}>{s.name}</span>
+          {s.meta.version && <span class="script-card__ver">v{s.meta.version}</span>}
           {!s.enabled && <span class="badge badge-warning">{t('script.paused')}</span>}
         </div>
+        {s.meta.description && (
+          <div class="script-card__desc" title={s.meta.description}>{s.meta.description}</div>
+        )}
+      </div>
+      <div class="script-card__meta">
+        {s.meta.match.length > 0 && <span class="badge badge-info">{domainLabel(s.meta.match)}</span>}
+        {apiCount > 0 && <span class="badge badge-neutral">{t('script.apiCount', { count: apiCount })}</span>}
       </div>
       <div class="script-card__actions">
         <button type="button" class="btn btn-icon btn-ghost" onClick={onEdit}
@@ -273,26 +277,72 @@ function ScriptCard({ script: s, onEdit, onRefresh }: { script: StoredScript; on
 }
 
 /* ── Editor ── */
+const AI_ACTION_KEYS: Record<'safety' | 'explain' | 'fix' | 'gen-meta' | 'convert-tm', string> = {
+  safety: 'editor.aiSafety',
+  explain: 'editor.aiExplain',
+  fix: 'editor.aiFix',
+  'gen-meta': 'editor.aiGenMeta',
+  'convert-tm': 'editor.aiConvert',
+};
 function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: string; scripts: StoredScript[]; onClose: () => void }) {
   const script = allScripts.find(s => s.id === scriptId);
   if (!script) { onClose(); return null; }
   const code = useSignal(script.code), saveError = useSignal(''), saveSuccess = useSignal(''), saving = useSignal(false);
+  const savedCode = useSignal(script.code);
   const aiResult = useSignal(''), aiLoading = useSignal(false), aiError = useSignal('');
   const aiAction = useSignal<'safety' | 'explain' | 'fix' | 'gen-meta' | 'convert-tm'>('safety');
   const showMeta = useSignal(false);
   const showActivity = useSignal(false);
-  const editorH = showMeta.value || showActivity.value ? 420 : 500;
   void locale.value;
   const apiCount = script.meta.grant.filter(g => g !== 'none').length;
+  const dirty = code.value !== savedCode.value;
+
+  async function save() {
+    if (saving.value || !dirty) return;
+    saving.value = true; saveError.value = ''; saveSuccess.value = '';
+    const res = await sendMessage({ type: 'update:script', scriptId, code: code.value });
+    if (res.success) {
+      savedCode.value = code.value;
+      saveSuccess.value = t('editor.saved');
+      showToast(t('editor.saved'), 'success');
+    } else {
+      saveError.value = res.error || t('editor.saveFailed');
+    }
+    saving.value = false;
+  }
+
+  async function runAi() {
+    aiLoading.value = true; aiResult.value = ''; aiError.value = '';
+    try {
+      const res = await sendMessage<string>({ type: 'ai:analyze', action: aiAction.value, code: code.value });
+      if (res.success && res.data) aiResult.value = res.data;
+      else aiError.value = res.error || t('editor.aiFailed');
+    } catch (e) { aiError.value = (e as Error).message; }
+    aiLoading.value = false;
+  }
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void save();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
 
   return (
-    <div class="page page-view">
+    <div class="page page-view editor-page">
       <div class="editor-header">
         <button type="button" class="editor-back btn-icon" onClick={onClose}
           aria-label={t('editor.back')} title={t('editor.back')}>
           <IconChevronLeft size={16} />
         </button>
-        <h1 class="editor-title">{script.name}</h1>
+        <h1 class="editor-title">
+          {script.name}
+          {dirty && <span class="editor-dirty-dot" title={t('editor.unsaved')} aria-label={t('editor.unsaved')} />}
+        </h1>
         <div class="editor-toolbar">
           <button type="button"
             class={`btn btn-icon btn-ghost ${showMeta.value ? 'btn-icon--active' : ''}`}
@@ -310,7 +360,7 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
             onClick={() => { showActivity.value = !showActivity.value; showMeta.value = false; }}>
             <IconActivity size={15} />
           </button>
-          {script.meta.match.length > 0 && <span class="badge badge-info">{tDomainCount(script.meta.match.length)}</span>}
+          {script.meta.match.length > 0 && <span class="badge badge-info">{domainLabel(script.meta.match)}</span>}
           {apiCount > 0 && <span class="badge badge-neutral">{t('script.apiCount', { count: apiCount })}</span>}
         </div>
       </div>
@@ -320,7 +370,7 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
 
       <div class="editor-layout">
         <div class="editor-main">
-          <CodeEditor value={code.value} onChange={(v) => (code.value = v)} style={{ height: editorH, overflow: 'auto', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-subtle)', boxShadow: 'var(--shadow-xs)' }} />
+          <CodeEditor value={code.value} onChange={(v) => (code.value = v)} style={{ height: '100%', overflow: 'hidden', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-subtle)', boxShadow: 'var(--shadow-xs)' }} />
         </div>
         {showMeta.value && (
           <div class="editor-panel">
@@ -335,51 +385,56 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
       </div>
 
       <div class="editor-footer">
-        <select value={aiAction.value} onChange={(e) => (aiAction.value = (e.target as HTMLSelectElement).value as typeof aiAction.value)} style={{ fontSize: 12, maxWidth: 180 }}>
-          <option value="safety">{t('editor.aiSafety')}</option>
-          <option value="explain">{t('editor.aiExplain')}</option>
-          <option value="fix">{t('editor.aiFix')}</option>
-          <option value="gen-meta">{t('editor.aiGenMeta')}</option>
-          <option value="convert-tm">{t('editor.aiConvert')}</option>
-        </select>
-        <button type="button" class="btn btn-icon btn-secondary" disabled={aiLoading.value}
-          aria-label={aiLoading.value ? t('editor.thinking') : t('editor.runAi')}
-          title={aiLoading.value ? t('editor.thinking') : t('editor.runAi')}
-          onClick={async () => {
-            aiLoading.value = true; aiResult.value = ''; aiError.value = '';
-            try {
-              const res = await sendMessage<string>({ type: 'ai:analyze', action: aiAction.value, code: code.value });
-              if (res.success && res.data) aiResult.value = res.data;
-              else aiError.value = res.error || t('editor.aiFailed');
-            } catch (e) { aiError.value = (e as Error).message; }
-            aiLoading.value = false;
-          }}>
-          <IconSparkles size={15} />
-        </button>
+        <div class="editor-ai-cluster">
+          <IconSparkles size={14} />
+          <select value={aiAction.value} onChange={(e) => (aiAction.value = (e.target as HTMLSelectElement).value as typeof aiAction.value)}>
+            <option value="safety">{t('editor.aiSafety')}</option>
+            <option value="explain">{t('editor.aiExplain')}</option>
+            <option value="fix">{t('editor.aiFix')}</option>
+            <option value="gen-meta">{t('editor.aiGenMeta')}</option>
+            <option value="convert-tm">{t('editor.aiConvert')}</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" disabled={aiLoading.value}
+            onClick={() => void runAi()}>
+            {aiLoading.value ? t('editor.thinking') : t('editor.runAi')}
+          </button>
+        </div>
         <div style={{ flex: 1 }} />
-        <button type="button" class="btn btn-icon btn-ghost" onClick={onClose}
-          aria-label={t('editor.close')} title={t('editor.close')}>
-          <IconX size={15} />
+        <button type="button" class="btn btn-ghost btn-sm" onClick={onClose}>
+          {t('editor.close')}
         </button>
-        <button type="button" class="btn btn-icon btn-primary" disabled={saving.value}
-          aria-label={saving.value ? t('editor.saving') : t('editor.save')}
-          title={saving.value ? t('editor.saving') : t('editor.save')}
-          onClick={async () => {
-            saving.value = true; saveError.value = ''; saveSuccess.value = '';
-            const res = await sendMessage({ type: 'update:script', scriptId, code: code.value });
-            if (res.success) {
-              saveSuccess.value = t('editor.saved');
-              showToast(t('editor.saved'), 'success');
-            } else {
-              saveError.value = res.error || t('editor.saveFailed');
-            }
-            saving.value = false;
-          }}>
-          <IconSave size={15} />
+        <button type="button" class="btn btn-primary btn-sm" disabled={saving.value || !dirty}
+          title={t('editor.save') + ' (⌘S)'}
+          onClick={() => void save()}>
+          <IconSave size={14} />
+          {saving.value ? t('editor.saving') : t('editor.save')}
+          <kbd class="kbd">⌘S</kbd>
         </button>
       </div>
 
-      {aiResult.value && <div class="editor-ai-result">{aiResult.value}</div>}
+      {aiResult.value && (
+        <div class="editor-ai-result">
+          <div class="editor-ai-result__header">
+            <span class="editor-ai-result__title">
+              <IconSparkles size={13} />
+              {t(AI_ACTION_KEYS[aiAction.value])}
+            </span>
+            <div class="editor-ai-result__actions">
+              <button type="button" class="btn btn-icon btn-ghost"
+                aria-label={t('common.copy')} title={t('common.copy')}
+                onClick={() => { navigator.clipboard?.writeText(aiResult.value); showToast(t('common.copied'), 'success'); }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+              </button>
+              <button type="button" class="btn btn-icon btn-ghost"
+                aria-label={t('editor.close')} title={t('editor.close')}
+                onClick={() => (aiResult.value = '')}>
+                <IconX size={14} />
+              </button>
+            </div>
+          </div>
+          <div class="editor-ai-result__body">{aiResult.value}</div>
+        </div>
+      )}
       {aiError.value && <div class="alert alert--danger mt-section">{aiError.value}</div>}
     </div>
   );

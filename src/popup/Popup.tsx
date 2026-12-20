@@ -108,36 +108,40 @@ export function Popup() {
               <span class="popup-site-bar__count">{t('popup.activeCount', { count: activeCount() })}</span>
             </div>
 
-            {scripts.value.map((script) => (
-              <div key={script.id} class={`popup-card ${script.enabled ? 'is-enabled' : ''}`}>
-                <div class="popup-card__info">
-                  <div class="popup-card__name">{script.name}</div>
-                  {script.meta.version && <div class="popup-card__ver">v{script.meta.version}</div>}
+            <div class="popup-group">
+              {scripts.value.map((script) => (
+                <div key={script.id} class={`popup-row ${script.enabled ? '' : 'popup-row--disabled'}`}>
+                  <div class="popup-row__info">
+                    <span class="popup-row__name">{script.name}</span>
+                    {script.meta.version && <span class="popup-row__ver">v{script.meta.version}</span>}
+                  </div>
+                  <div
+                    class={`toggle ${script.enabled ? 'active' : ''}`}
+                    role="switch"
+                    aria-checked={script.enabled}
+                    aria-label={t('script.toggle', { name: script.name })}
+                    onClick={() => toggleScript(script.id, !script.enabled)}
+                  />
                 </div>
-                <div
-                  class={`toggle ${script.enabled ? 'active' : ''}`}
-                  role="switch"
-                  aria-checked={script.enabled}
-                  aria-label={t('script.toggle', { name: script.name })}
-                  onClick={() => toggleScript(script.id, !script.enabled)}
-                />
-              </div>
-            ))}
+              ))}
+            </div>
 
             {menuCommands.value.length > 0 && (
-              <div style={{ marginTop: 4 }}>
+              <>
                 <div class="popup-section-label">{t('script.commands')}</div>
-                {menuCommands.value.map((cmd, i) => (
-                  <button key={`${cmd.scriptId}-${i}`} type="button" class="btn btn-secondary"
-                    style={{ width: '100%', justifyContent: 'flex-start', marginBottom: 4, fontSize: 11, padding: '6px 10px' }}
-                    onClick={() => triggerCommand(cmd.commandName)}>
-                    <span class="truncate" style={{ flex: 1, textAlign: 'left' }}>{cmd.commandName}</span>
-                    {cmd.scriptName && (
-                      <span class="text-muted" style={{ fontSize: 10, marginLeft: 6, flexShrink: 0 }}>{cmd.scriptName}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
+                <div class="popup-group">
+                  {menuCommands.value.map((cmd, i) => (
+                    <div key={`${cmd.scriptId}-${i}`} class="popup-row popup-row--clickable"
+                      role="button" tabIndex={0}
+                      onClick={() => triggerCommand(cmd.commandName)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') triggerCommand(cmd.commandName); }}>
+                      <span class="popup-row__cmd">{cmd.commandName}</span>
+                      {cmd.scriptName && <span class="popup-row__src">{cmd.scriptName}</span>}
+                      <svg class="popup-row__chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </>
         )}

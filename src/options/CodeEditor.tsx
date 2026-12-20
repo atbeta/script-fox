@@ -3,7 +3,8 @@ import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLi
 import { EditorState, Compartment } from '@codemirror/state';
 import { javascript } from '@codemirror/lang-javascript';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import { syntaxHighlighting, defaultHighlightStyle, bracketMatching, foldGutter, indentOnInput } from '@codemirror/language';
+import { syntaxHighlighting, defaultHighlightStyle, bracketMatching, foldGutter, indentOnInput, HighlightStyle } from '@codemirror/language';
+import { tags } from '@lezer/highlight';
 import { searchKeymap } from '@codemirror/search';
 import { autocompletion, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { gmCompletions } from './editor/completions';
@@ -96,6 +97,30 @@ const EDITOR_THEME = EditorView.theme(
   { dark: false }
 );
 
+/* One-Dark-inspired palette — defaultHighlightStyle is light-only and
+   becomes illegible on dark surfaces. */
+const DARK_HIGHLIGHT = HighlightStyle.define([
+  { tag: tags.comment, color: '#7d8590', fontStyle: 'italic' },
+  { tag: tags.keyword, color: '#c678dd' },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: '#98c379' },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom], color: '#d19a66' },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: '#61afef' },
+  { tag: tags.propertyName, color: '#e06c75' },
+  { tag: [tags.typeName, tags.className, tags.tagName], color: '#e5c07b' },
+  { tag: tags.operator, color: '#56b6c2' },
+  { tag: [tags.variableName, tags.namespace], color: '#d7dae0' },
+  { tag: tags.definition(tags.variableName), color: '#e06c75' },
+  { tag: tags.punctuation, color: '#808a9d' },
+  { tag: tags.meta, color: '#ff7b72' },
+  { tag: tags.heading, color: '#61afef', fontWeight: '600' },
+  { tag: tags.link, color: '#61afef', textDecoration: 'underline' },
+  { tag: tags.invalid, color: '#f85149' },
+]);
+
+function prefersDark(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
 export function CodeEditor({ value, onChange, readonly, style }: CodeEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -117,7 +142,7 @@ export function CodeEditor({ value, onChange, readonly, style }: CodeEditorProps
         bracketMatching(),
         closeBrackets(),
         indentOnInput(),
-        syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+        syntaxHighlighting(prefersDark() ? DARK_HIGHLIGHT : defaultHighlightStyle, { fallback: true }),
         keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, ...closeBracketsKeymap]),
         javascript(),
         autocompletion({

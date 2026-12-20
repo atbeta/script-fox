@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ScriptFox dev harness</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #1a1a1d; color: #eee; padding: 32px; }
+    a { color: #8ab4ff; display: block; margin: 8px 0; font-size: 15px; }
+    .frame { margin-top: 24px; border: 1px solid #333; border-radius: 12px; display: inline-block; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+    iframe { display: block; border: 0; width: 360px; height: 480px; background: #fff; }
+    h1 { font-size: 18px; } p { color: #999; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>ScriptFox dev harness</h1>
+  <p>chrome.* APIs are mocked with stateful demo data (5 scripts, menu commands, debug events).</p>
+  <a href="/dev/popup.html">→ Popup (360px)</a>
+  <a href="/dev/options.html">→ Options dashboard (full page)</a>
+  <div class="frame"><iframe src="/dev/popup.html"></iframe></div>
+</body>
+</html>

@@ -29,6 +29,8 @@ const STRINGS: Record<string, Record<Locale, string>> = {
   'script.domainCount': { en: '{count} domain', zh: '{count} 个域名' },
   'script.domainsCount': { en: '{count} domains', zh: '{count} 个域名' },
   'script.apiCount': { en: '{count} APIs', zh: '{count} 个 API' },
+  'script.allSites': { en: 'All sites', zh: '所有网站' },
+  'script.commands': { en: 'Script Commands', zh: '脚本命令' },
   'script.toggle': { en: 'Toggle {name}', zh: '切换 {name}' },
   'script.moreActions': { en: 'More actions', zh: '更多操作' },
 
@@ -41,6 +43,9 @@ const STRINGS: Record<string, Record<Locale, string>> = {
   'editor.save': { en: 'Save Changes', zh: '保存更改' },
   'editor.saving': { en: 'Saving…', zh: '保存中…' },
   'editor.saved': { en: 'Saved', zh: '已保存' },
+  'editor.unsaved': { en: 'Unsaved changes', zh: '未保存的更改' },
+  'common.copy': { en: 'Copy', zh: '复制' },
+  'common.copied': { en: 'Copied', zh: '已复制' },
   'editor.saveFailed': { en: 'Save failed', zh: '保存失败' },
   'editor.edit': { en: 'Edit', zh: '编辑' },
   'editor.runAi': { en: 'Run AI', zh: '运行 AI' },
