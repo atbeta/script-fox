@@ -102,6 +102,7 @@ export type BackgroundMessage =
   | { type: 'update:script'; scriptId: string; code: string }
   | { type: 'export:scripts'; format: 'json' }
   | { type: 'import:scripts'; data: string; strategy: 'merge' | 'replace' }
+  | { type: 'inject:fallback' }
   | { type: 'get:menu-commands'; tabId: number }
   | { type: 'trigger:menu-command'; tabId: number; commandName: string }
   | GMValueRequest

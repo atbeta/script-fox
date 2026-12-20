@@ -35,10 +35,11 @@ describe('matchScripts', () => {
       expect(matchScripts('https://other.com/page', scripts)).toHaveLength(0);
     });
 
-    it('matches wildcard subdomain', () => {
+    it('matches wildcard subdomain (chrome semantics: bare domain included)', () => {
       const scripts = [makeScript({ match: ['*://*.example.com/*'] })];
       expect(matchScripts('https://sub.example.com/page', scripts)).toHaveLength(1);
-      expect(matchScripts('https://example.com/page', scripts)).toHaveLength(0);
+      expect(matchScripts('https://example.com/page', scripts)).toHaveLength(1);
+      expect(matchScripts('https://notexample.com/page', scripts)).toHaveLength(0);
     });
 
     it('matches <all_urls>', () => {
@@ -144,6 +145,43 @@ describe('matchScripts', () => {
     it('handles URLs with query params and hashes', () => {
       const scripts = [makeScript({ match: ['https://example.com/*'] })];
       expect(matchScripts('https://example.com/page?q=1#section', scripts)).toHaveLength(1);
+    });
+
+    it('ignores non-default ports when matching host patterns', () => {
+      const scripts = [makeScript({ match: ['http://127.0.0.1/*'] })];
+      expect(matchScripts('http://127.0.0.1:8080/page', scripts)).toHaveLength(1);
+      expect(matchScripts('http://127.0.0.1/page', scripts)).toHaveLength(1);
+    });
+
+    it('respects scheme in structured match patterns', () => {
+      const scripts = [makeScript({ match: ['http://example.com/*'] })];
+      expect(matchScripts('http://example.com/page', scripts)).toHaveLength(1);
+      expect(matchScripts('https://example.com/page', scripts)).toHaveLength(0);
+    });
+
+    it('star scheme matches both http and https but not other schemes', () => {
+      const scripts = [makeScript({ match: ['*://example.com/*'] })];
+      expect(matchScripts('http://example.com/page', scripts)).toHaveLength(1);
+      expect(matchScripts('https://example.com/page', scripts)).toHaveLength(1);
+      expect(matchScripts('ftp://example.com/page', scripts)).toHaveLength(0);
+    });
+
+    it('matches legacy http* scheme as http+https', () => {
+      const scripts = [makeScript({ match: ['http*://example.com/*'] })];
+      expect(matchScripts('http://example.com/page', scripts)).toHaveLength(1);
+      expect(matchScripts('https://example.com/page', scripts)).toHaveLength(1);
+    });
+
+    it('path glob covers query string', () => {
+      const scripts = [makeScript({ match: ['https://example.com/search*'] })];
+      expect(matchScripts('https://example.com/search?q=abc', scripts)).toHaveLength(1);
+      expect(matchScripts('https://example.com/other?q=abc', scripts)).toHaveLength(0);
+    });
+
+    it('falls back to full-url glob for non-structured @include', () => {
+      const scripts = [makeScript({ include: ['*example.com*'] })];
+      expect(matchScripts('https://www.example.com/page', scripts)).toHaveLength(1);
+      expect(matchScripts('https://other.net/page', scripts)).toHaveLength(0);
     });
   });
 });
