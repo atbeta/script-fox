@@ -31,7 +31,8 @@
     "tabs",
     "contextMenus",
     "notifications",
-    "downloads"
+    "downloads",
+    "proxy"
   ],
   "host_permissions": [
     "<all_urls>"
