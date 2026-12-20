@@ -848,11 +848,19 @@ input[readonly] {
 }
 
 /* Popup */
+.popup-page {
+  width: 360px;
+  background: transparent;
+}
 .popup {
   width: 360px;
   display: flex;
   flex-direction: column;
   background: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
 }
 .popup-header {
   display: flex;

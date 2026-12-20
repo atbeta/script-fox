@@ -76,7 +76,7 @@ export function Popup() {
     <div class="popup">
       <header class="popup-header">
         <div class="popup-header__brand">
-          <BrandMark size={20} gradId="sf-popup-brand" />
+          <BrandMark size={24} gradId="sf-popup-brand" />
           <span>{t('app.name')}</span>
         </div>
         <button type="button" class="btn btn-ghost" style={{ padding: '4px 6px' }}

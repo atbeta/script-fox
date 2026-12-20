@@ -245,7 +245,7 @@ async function handleMessage(
       case 'ai:classify': {
         try {
           const provider = await getAIProvider();
-          if (!provider) return { success: false, error: 'No AI provider configured' };
+          if (!provider) return { success: false, error: 'No AI provider configured. Add API key in Settings → AI Assistant.' };
 
           let systemPrompt: string;
           let userPrompt: string;
