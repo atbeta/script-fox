@@ -169,6 +169,16 @@ function domainLabel(match: string[]): string {
   return tDomainCount(match.length);
 }
 
+function formatRelativeTime(ts: number): string {
+  const diff = Date.now() - ts;
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return t('time.justNow');
+  if (min < 60) return t('time.minAgo', { n: min });
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return t('time.hourAgo', { n: hr });
+  return t('time.dayAgo', { n: Math.floor(hr / 24) });
+}
+
 /* ── Scripts Page ── */
 function ScriptsPage({ scripts: list, loading: ld, error: err, searchQuery: sq, filterStatus: fs, onSearch, onFilter, onEdit, onRefresh, onGoToInstall, sortBy: sb, onSort }: {
   scripts: StoredScript[]; loading: boolean; error: string; searchQuery: string; filterStatus: string;
@@ -297,6 +307,7 @@ function ScriptCard({ script: s, onEdit, onRefresh }: { script: StoredScript; on
           <span class="badge badge-info" title={s.meta.match.join('\n')}>{domainLabel(s.meta.match)}</span>
         )}
         {apiCount > 0 && <span class="badge badge-neutral">{t('script.apiCount', { count: apiCount })}</span>}
+        <span class="script-card__time" title={new Date(s.updatedAt).toLocaleString()}>{formatRelativeTime(s.updatedAt)}</span>
       </div>
       <div class="script-card__actions">
         <button type="button" class="btn btn-icon btn-ghost" onClick={onEdit}

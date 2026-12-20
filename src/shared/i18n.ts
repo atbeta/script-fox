@@ -36,6 +36,10 @@ const STRINGS: Record<string, Record<Locale, string>> = {
   'script.allSites': { en: 'All sites', zh: '所有网站' },
   'script.commands': { en: 'Script Commands', zh: '脚本命令' },
   'popup.findScripts': { en: 'Find scripts', zh: '查找脚本' },
+  'time.justNow': { en: 'just now', zh: '刚刚' },
+  'time.minAgo': { en: '{n}m ago', zh: '{n} 分钟前' },
+  'time.hourAgo': { en: '{n}h ago', zh: '{n} 小时前' },
+  'time.dayAgo': { en: '{n}d ago', zh: '{n} 天前' },
   'script.toggle': { en: 'Toggle {name}', zh: '切换 {name}' },
   'script.moreActions': { en: 'More actions', zh: '更多操作' },
 

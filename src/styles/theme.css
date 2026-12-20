@@ -1341,3 +1341,9 @@ input[readonly] {
   font-weight: 600;
   font-size: var(--font-size-sm);
 }
+
+.script-card__time {
+  font-size: var(--font-xs);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
