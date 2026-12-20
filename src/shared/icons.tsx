@@ -131,3 +131,17 @@ export function IconPauseCircle(p: IconProps = {}) {
     </svg>
   );
 }
+
+export function IconSliders(p: IconProps = {}) {
+  const s = svgProps(p);
+  return (
+    <svg {...s} stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="4" y1="6" x2="20" y2="6" />
+      <line x1="4" y1="12" x2="20" y2="12" />
+      <line x1="4" y1="18" x2="20" y2="18" />
+      <circle cx="9" cy="6" r="2" fill="var(--color-surface, #fff)" />
+      <circle cx="15" cy="12" r="2" fill="var(--color-surface, #fff)" />
+      <circle cx="7" cy="18" r="2" fill="var(--color-surface, #fff)" />
+    </svg>
+  );
+}

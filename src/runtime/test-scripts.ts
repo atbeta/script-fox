@@ -334,6 +334,62 @@ const TEST_SCRIPTS: Record<string, { name: string; code: string; description: st
 })();
 `,
   },
+
+  'gme-settings-demo': {
+    name: 'GME_settings Demo',
+    description: 'Declarative script settings: banner whose text/color/position are configurable live from the dashboard',
+    code: `// ==UserScript==
+// @name        ScriptFox GME_settings Demo
+// @namespace   scriptfox-test
+// @version     1.0
+// @description Demo banner configured via GME_settings — edit values in the ScriptFox dashboard and watch the banner update live
+// @match       *://*/*
+// @run-at      document-end
+// @grant       GM_getValue
+// @grant       GM_setValue
+// @grant       GM_listValues
+// @grant       GME_settings
+// ==/UserScript==
+
+(async function() {
+  'use strict';
+
+  GME_settings.define({
+    enabled:   { type: 'boolean', label: 'Show banner', default: true },
+    text:      { type: 'text', label: 'Banner text', default: 'Hello from GME_settings!', placeholder: 'Text to display' },
+    position:  { type: 'select', label: 'Position', default: 'top', options: [
+      { value: 'top', label: 'Top' },
+      { value: 'bottom', label: 'Bottom' },
+    ]},
+    color:     { type: 'color', label: 'Background color', default: '#6366f1' },
+    fontScale: { type: 'number', label: 'Font scale', default: 1, min: 0.5, max: 2, step: 0.1 },
+  });
+
+  var banner = null;
+
+  function render(settings) {
+    if (banner) { banner.remove(); banner = null; }
+    if (!settings.enabled) return;
+    banner = document.createElement('div');
+    var pos = settings.position === 'bottom'
+      ? 'bottom:0;border-radius:6px 6px 0 0;'
+      : 'top:0;border-radius:0 0 6px 6px;';
+    banner.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' + pos +
+      'background:' + settings.color + ';color:#fff;padding:6px 16px;z-index:2147483647;' +
+      'font:' + (13 * (settings.fontScale || 1)) + 'px/-apple-system,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,0.2);';
+    banner.textContent = settings.text;
+    document.body.appendChild(banner);
+  }
+
+  var settings = await GME_settings.getAll();
+  render(settings);
+
+  GME_settings.onChange('*', function() {
+    GME_settings.getAll().then(render);
+  });
+})();
+`,
+  },
 };
 
 export function getTestScript(key: string) {

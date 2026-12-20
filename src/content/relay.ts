@@ -25,3 +25,27 @@ window.addEventListener('message', (e) => {
     }), '*');
   });
 });
+
+// Broadcast GM storage changes into the page so GME_settings.onChange
+// handlers in userscripts can react to dashboard edits.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
+  for (const key of Object.keys(changes)) {
+    if (!key.startsWith('gm:')) continue;
+    const scriptId = key.slice(3);
+    const change = changes[key];
+    const oldVals = (change.oldValue || {}) as Record<string, unknown>;
+    const newVals = (change.newValue || {}) as Record<string, unknown>;
+    const keys = new Set([...Object.keys(oldVals), ...Object.keys(newVals)]);
+    for (const gmKey of keys) {
+      if (oldVals[gmKey] === newVals[gmKey]) continue;
+      window.postMessage(JSON.stringify({
+        ns: '__sf__',
+        direction: 'broadcast',
+        scriptId,
+        gmKey,
+        newValue: newVals[gmKey],
+      }), '*');
+    }
+  }
+});

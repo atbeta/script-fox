@@ -117,6 +117,109 @@ try {
     await page.waitForTimeout(1500);
     const marker = await page.evaluate(() => !!document.getElementById('sfinject-marker'));
     check('userscript injected into page', marker);
+
+    // diagnostic: dump SW debug events when injection fails
+    if (!marker) {
+      const odiag = await ctx.newPage();
+      await odiag.goto(`chrome-extension://${extId}/options/index.html`);
+      await odiag.waitForTimeout(1200);
+      const evts = await odiag.evaluate(async () => {
+        return await new Promise((res) => {
+          chrome.runtime.sendMessage({ type: 'debug:get-events' }, (r) => res(r));
+        });
+      });
+      console.log('  debug events:', JSON.stringify(evts?.data || evts).slice(0, 600));
+      await odiag.close();
+    }
+
+    // ── GME_settings end-to-end: schema registration + live update ──
+    const demoInstall = await page.evaluate(async () => {
+      const res = await fetch('http://127.0.0.1:' + location.port + '/').catch(() => null);
+      return !!res;
+    }).catch(() => false);
+    void demoInstall;
+
+    // install the settings demo through the extension messaging path
+    const opts2 = await ctx.newPage();
+    await opts2.goto(`chrome-extension://${extId}/options/index.html`);
+    await opts2.waitForTimeout(1500);
+    const demoScriptCode = `// ==UserScript==
+// @name        E2E Settings Banner
+// @namespace   scriptfox-e2e
+// @version     1.0.0
+// @match       http://127.0.0.1/*
+// @run-at      document-end
+// @grant       GM_getValue
+// @grant       GM_setValue
+// @grant       GM_listValues
+// @grant       GME_settings
+// ==/UserScript==
+(async function() {
+  GME_settings.define({
+    enabled: { type: 'boolean', label: 'Show banner', default: true },
+    text:    { type: 'text', label: 'Banner text', default: 'e2e-banner' },
+  });
+  var banner = null;
+  function render(st) {
+    if (banner) { banner.remove(); banner = null; }
+    if (!st.enabled) return;
+    banner = document.createElement('div');
+    banner.id = 'sf-settings-banner';
+    banner.textContent = st.text;
+    document.body.appendChild(banner);
+  }
+  var st = await GME_settings.getAll();
+  render(st);
+  GME_settings.onChange('*', function() { GME_settings.getAll().then(render); });
+})();`;
+    const demoInst = await opts2.evaluate(async (code) => {
+      return await new Promise((res) => {
+        chrome.runtime.sendMessage({ type: 'install:script', code }, (r) => res(r));
+      });
+    }, demoScriptCode);
+    check('settings demo installed', !!demoInst && demoInst.success !== false);
+    const demoId = demoInst && demoInst.data && demoInst.data.id;
+
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForTimeout(2000);
+    const banner1 = await page.evaluate(() => {
+      const el = document.getElementById('sf-settings-banner');
+      return el ? el.textContent : null;
+    });
+    check('settings banner rendered with default', banner1 === 'e2e-banner', String(banner1));
+
+    // schema registered?
+    const schemaCheck = await opts2.evaluate(async (sid) => {
+      return await new Promise((res) => {
+        chrome.runtime.sendMessage({ type: 'gme:get-settings-schema', scriptId: sid }, (r) => res(r));
+      });
+    }, demoId);
+    check('settings schema registered', !!(schemaCheck && schemaCheck.success && schemaCheck.data && schemaCheck.data.text),
+      JSON.stringify(schemaCheck).slice(0, 100));
+
+    // live update: write enabled=false from dashboard context, banner must vanish
+    await opts2.evaluate(async (sid) => {
+      return await new Promise((res) => {
+        chrome.runtime.sendMessage({ type: 'gm:set', scriptId: sid, key: 'enabled', value: false }, (r) => res(r));
+      });
+    }, demoId);
+    await page.waitForTimeout(1200);
+    const bannerGone = await page.evaluate(() => !document.getElementById('sf-settings-banner'));
+    check('live update: banner removed after enabled=false', bannerGone);
+
+    // re-enable with new text
+    await opts2.evaluate(async (sid) => {
+      await new Promise((res) => chrome.runtime.sendMessage({ type: 'gm:set', scriptId: sid, key: 'text', value: 'live-updated' }, () => res()));
+      await new Promise((res) => chrome.runtime.sendMessage({ type: 'gm:set', scriptId: sid, key: 'enabled', value: true }, () => res()));
+    }, demoId);
+    await page.waitForTimeout(1200);
+    const banner2 = await page.evaluate(() => {
+      const el = document.getElementById('sf-settings-banner');
+      return el ? el.textContent : null;
+    });
+    check('live update: banner re-rendered with new text', banner2 === 'live-updated', String(banner2));
+
+    await opts2.close();
     await page.close();
 
     // 4. popup renders

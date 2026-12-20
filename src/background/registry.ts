@@ -13,6 +13,7 @@ import { generateId } from '../shared/id';
 import { getUserScriptsApi, getRuntimeApi } from '../shared/browser-api';
 import { generateGMEUiRuntime } from '../runtime/gme-ui-runtime';
 import { generateGMEAIRuntime } from '../runtime/gme-ai-runtime';
+import { generateGMESettingsRuntime } from '../runtime/gme-settings-runtime';
 
 let fallbackRegistered = false;
 let relayRegistered = false;
@@ -297,7 +298,7 @@ function convertRunAt(runAt: ScriptMeta['runAt']): 'document_start' | 'document_
   }
 }
 
-async function fetchRequiredScripts(script: StoredScript): Promise<string> {
+export async function fetchRequiredScripts(script: StoredScript): Promise<string> {
   const urls = script.meta.require;
   if (!urls || urls.length === 0) return '';
 
@@ -318,9 +319,10 @@ async function fetchRequiredScripts(script: StoredScript): Promise<string> {
   return parts.join('\n');
 }
 
-function wrapScriptCode(script: StoredScript, requireCode?: string): string {
+export function wrapScriptCode(script: StoredScript, requireCode?: string): string {
   const hasGMEUi = script.meta.grant.includes('GME_ui');
   const hasGMEAI = script.meta.grant.includes('GME_ai');
+  const hasGMESettings = script.meta.grant.includes('GME_settings');
   return `
 (function() {
   var SCRIPT_ID = ${JSON.stringify(script.id)};
@@ -332,6 +334,7 @@ function wrapScriptCode(script: StoredScript, requireCode?: string): string {
 
   ${hasGMEUi ? generateGMEUiRuntime(script.id) : ''}
   ${hasGMEAI ? generateGMEAIRuntime(script.id) : ''}
+  ${hasGMESettings ? generateGMESettingsRuntime(script.id) : ''}
 
   try {
     ${script.code}

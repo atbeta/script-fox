@@ -103,3 +103,36 @@ export async function listGMKeys(scriptId: string): Promise<string[]> {
     return [];
   }
 }
+
+const SCHEMA_PREFIX = 'gme:schema:';
+
+export async function saveSettingsSchema(
+  scriptId: string,
+  schema: import('./types').GMESettingsSchema
+): Promise<void> {
+  try {
+    await chrome.storage.local.set({ [SCHEMA_PREFIX + scriptId]: schema });
+  } catch (e) {
+    console.error('[ScriptFox] Failed to save settings schema:', e);
+  }
+}
+
+export async function getSettingsSchema(
+  scriptId: string
+): Promise<import('./types').GMESettingsSchema | null> {
+  try {
+    const key = SCHEMA_PREFIX + scriptId;
+    const result = await chrome.storage.local.get(key);
+    return result[key] || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteSettingsSchema(scriptId: string): Promise<void> {
+  try {
+    await chrome.storage.local.remove(SCHEMA_PREFIX + scriptId);
+  } catch {
+    // best effort
+  }
+}

@@ -32,6 +32,9 @@ export interface StoredScript {
   updatedAt: number;
   updateUrl?: string;
   source?: string;
+  /** User-added exclude patterns (per-site pause etc). Merged with meta.exclude
+      at match/registration time; survives script updates. */
+  userExcludes?: string[];
 }
 
 export interface RuntimeScript {
@@ -40,6 +43,27 @@ export interface RuntimeScript {
   meta: ScriptMeta;
   enabled: boolean;
 }
+
+export type GMESettingType = 'boolean' | 'number' | 'text' | 'select' | 'color';
+
+export interface GMESettingOption {
+  value: string;
+  label?: string;
+}
+
+export interface GMESettingField {
+  type: GMESettingType;
+  label?: string;
+  description?: string;
+  default?: unknown;
+  min?: number;
+  max?: number;
+  step?: number;
+  placeholder?: string;
+  options?: Array<string | GMESettingOption>;
+}
+
+export type GMESettingsSchema = Record<string, GMESettingField>;
 
 export type GMApiName =
   | 'GM_getValue'
@@ -103,6 +127,9 @@ export type BackgroundMessage =
   | { type: 'export:scripts'; format: 'json' }
   | { type: 'import:scripts'; data: string; strategy: 'merge' | 'replace' }
   | { type: 'inject:fallback' }
+  | { type: 'gme:define-settings'; scriptId: string; schema: GMESettingsSchema }
+  | { type: 'gme:get-settings-schema'; scriptId: string }
+  | { type: 'site:set-excluded'; scriptId: string; pattern: string; excluded: boolean }
   | { type: 'get:menu-commands'; tabId: number }
   | { type: 'trigger:menu-command'; tabId: number; commandName: string }
   | GMValueRequest

@@ -11,11 +11,12 @@ import { MetadataPreview } from './MetadataPreview';
 import { Dialog } from './Dialog';
 import { MetadataEditor } from './editor/MetadataEditor';
 import { ActivityPanel } from './editor/ActivityPanel';
+import { ScriptSettingsPanel } from './editor/ScriptSettingsPanel';
 import { BrandMark } from '../shared/BrandMark';
 import {
   IconEdit, IconTrash, IconPlus, IconChevronLeft,
   IconTags, IconActivity, IconSave, IconX, IconSparkles,
-  IconList, IconCheckCircle, IconPauseCircle,
+  IconList, IconCheckCircle, IconPauseCircle, IconSliders,
 } from '../shared/icons';
 import { t, locale, initLocale, setLocalePreference, localePreference, tDomainCount, type LocalePreference } from '../shared/i18n';
 import { showToast } from '../shared/toast';
@@ -341,6 +342,7 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
   const aiAction = useSignal<'safety' | 'explain' | 'fix' | 'gen-meta' | 'convert-tm'>('safety');
   const showMeta = useSignal(false);
   const showActivity = useSignal(false);
+  const showCfg = useSignal(false);
   void locale.value;
   const apiCount = script.meta.grant.filter(g => g !== 'none').length;
   const dirty = code.value !== savedCode.value;
@@ -397,7 +399,7 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
             aria-label={showMeta.value ? t('editor.hideMeta') : t('editor.metadata')}
             title={showMeta.value ? t('editor.hideMeta') : t('editor.metadata')}
             aria-pressed={showMeta.value}
-            onClick={() => { showMeta.value = !showMeta.value; showActivity.value = false; }}>
+            onClick={() => { showMeta.value = !showMeta.value; showActivity.value = false; showCfg.value = false; }}>
             <IconTags size={15} />
           </button>
           <button type="button"
@@ -405,8 +407,16 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
             aria-label={showActivity.value ? t('editor.hideActivity') : t('editor.activity')}
             title={showActivity.value ? t('editor.hideActivity') : t('editor.activity')}
             aria-pressed={showActivity.value}
-            onClick={() => { showActivity.value = !showActivity.value; showMeta.value = false; }}>
+            onClick={() => { showActivity.value = !showActivity.value; showMeta.value = false; showCfg.value = false; }}>
             <IconActivity size={15} />
+          </button>
+          <button type="button"
+            class={`btn btn-icon btn-ghost ${showCfg.value ? 'btn-icon--active' : ''}`}
+            aria-label={showCfg.value ? t('editor.hideSettings') : t('editor.settings')}
+            title={showCfg.value ? t('editor.hideSettings') : t('editor.settings')}
+            aria-pressed={showCfg.value}
+            onClick={() => { showCfg.value = !showCfg.value; showMeta.value = false; showActivity.value = false; }}>
+            <IconSliders size={15} />
           </button>
           {script.meta.match.length > 0 && <span class="badge badge-info">{domainLabel(script.meta.match)}</span>}
           {apiCount > 0 && <span class="badge badge-neutral">{t('script.apiCount', { count: apiCount })}</span>}
@@ -428,6 +438,11 @@ function EditorPage({ scriptId, scripts: allScripts, onClose }: { scriptId: stri
         {showActivity.value && (
           <div class="editor-panel">
             <ActivityPanel scriptId={scriptId} />
+          </div>
+        )}
+        {showCfg.value && (
+          <div class="editor-panel">
+            <ScriptSettingsPanel scriptId={scriptId} />
           </div>
         )}
       </div>
