@@ -37,8 +37,6 @@ function makeScript(
   };
 }
 
-const gmStore: Record<string, Record<string, unknown>> = {};
-
 const demoScripts: StoredScript[] = [
   makeScript(
     'demo-bilibili',
@@ -136,6 +134,13 @@ const demoScripts: StoredScript[] = [
 ];
 
 /* ── In-memory storage ── */
+const storageListeners: Array<(changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void> = [];
+function fireStorageChanged(key: string, oldValue: unknown, newValue: unknown) {
+  for (const fn of storageListeners) {
+    try { fn({ [key]: { oldValue, newValue } }, 'local'); } catch { /* ignore */ }
+  }
+}
+
 
 const store: Record<string, unknown> = {};
 
@@ -198,13 +203,17 @@ async function routeMessage(message: any): Promise<BackgroundResponse> {
     }
 
     case 'gm:get': {
-      const vals = gmStore[message.scriptId] || {};
-      return { success: true, key: message.key, value: vals[message.key as string] };
+      const vals = store[`gm:${message.scriptId}`] as Record<string, unknown> | undefined;
+      return { success: true, key: message.key, value: vals?.[message.key as string] };
     }
 
     case 'gm:set': {
-      if (!gmStore[message.scriptId]) gmStore[message.scriptId] = {};
-      gmStore[message.scriptId][message.key as string] = message.value;
+      const storeKey = `gm:${message.scriptId}`;
+      const vals = { ...((store[storeKey] as Record<string, unknown>) || {}) };
+      vals[message.key as string] = message.value;
+      const oldV = store[storeKey];
+      store[storeKey] = vals;
+      fireStorageChanged(storeKey, oldV, vals);
       return ok();
     }
 
@@ -333,12 +342,35 @@ async function routeMessage(message: any): Promise<BackgroundResponse> {
       return ok(responses[message.action] || responses.safety);
     }
 
-    case 'gm:list':
-      return { success: true, keys: ['layout', 'lastRun'] };
+    case 'gm:list': {
+      const vals = (store[`gm:${message.scriptId}`] as Record<string, unknown>) || {};
+      return { success: true, keys: Object.keys(vals) };
+    }
+
+    case 'gm:delete': {
+      const storeKey = `gm:${message.scriptId}`;
+      const vals = { ...((store[storeKey] as Record<string, unknown>) || {}) };
+      delete vals[message.key as string];
+      const oldV = store[storeKey];
+      store[storeKey] = vals;
+      fireStorageChanged(storeKey, oldV, vals);
+      return ok();
+    }
 
     default:
       return ok();
   }
+}
+
+// seed demo GM storage so the storage inspector has content
+if (demoScripts[0]) {
+  store[`gm:${demoScripts[0].id}`] = {
+    layout: 'wide',
+    lastRun: Date.now() - 3600_000,
+    shortcutsEnabled: true,
+    playbackRates: [0.5, 1, 1.5, 2, 3],
+    stats: { runs: 42, blockedAds: 1337 },
+  };
 }
 
 /* ── Install the mock ── */
@@ -366,11 +398,19 @@ export function installMockChrome() {
       local: {
         get: storageGet,
         set(obj: Record<string, unknown>) {
-          Object.assign(store, obj);
+          for (const [k, v] of Object.entries(obj)) {
+            const oldV = store[k];
+            store[k] = v;
+            fireStorageChanged(k, oldV, v);
+          }
           return Promise.resolve();
         },
         remove(keys: string | string[]) {
-          for (const k of Array.isArray(keys) ? keys : [keys]) delete store[k];
+          for (const k of Array.isArray(keys) ? keys : [keys]) {
+            const oldV = store[k];
+            delete store[k];
+            fireStorageChanged(k, oldV, undefined);
+          }
           return Promise.resolve();
         },
         clear() {
@@ -378,7 +418,13 @@ export function installMockChrome() {
           return Promise.resolve();
         },
       },
-      onChanged: { addListener() {}, removeListener() {} },
+      onChanged: {
+        addListener(fn: unknown) { storageListeners.push(fn as (c: Record<string, {oldValue?: unknown; newValue?: unknown}>, a: string) => void); },
+        removeListener(fn: unknown) {
+          const i = storageListeners.indexOf(fn as never);
+          if (i >= 0) storageListeners.splice(i, 1);
+        },
+      },
     },
     tabs: {
       query() {
